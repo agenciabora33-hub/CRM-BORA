@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   CalendarPlus,
@@ -42,6 +42,7 @@ import {
   MEETING_FORMATS,
   MEETING_TIME_SHORTCUTS,
   normalizeExternalUrl,
+  normalizeLead,
   normalizeMeetingFormat,
   normalizePrototypeChecklist,
   normalizePrototypeStatus,
@@ -123,20 +124,66 @@ function appendContactRecordToDraft(
   };
 }
 
-function hydrateDraftDefaults(source: Lead): Lead {
-  return {
-    ...source,
-    serviceLogs: Array.isArray(source.serviceLogs) ? source.serviceLogs : [],
-    meetingTime: source.meetingTime || '',
-    meetingFormat: normalizeMeetingFormat(source.meetingFormat),
-    meetingUrl: source.meetingUrl || '',
-    prototypeStatus: normalizePrototypeStatus(source.prototypeStatus),
-    prototypeUrl: source.prototypeUrl || '',
-    prototypeChecklist: normalizePrototypeChecklist(source.prototypeChecklist),
-  };
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  onClose: () => void;
 }
 
-export function LeadDetailDrawer({
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class ModalErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, error: null };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('LeadDetailDrawer ErrorBoundary caught an error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#111114] p-6 shadow-2xl flex flex-col gap-4 text-center">
+            <h3 className="font-display text-lg font-bold text-red-400">
+              Ops! Ocorreu um erro ao carregar o lead
+            </h3>
+            <p className="text-xs text-zinc-300">
+              {this.state.error?.message || 'Dados corrompidos ou incompatíveis detectados.'}
+            </p>
+            <button
+              type="button"
+              onClick={this.props.onClose}
+              className="mt-2 w-full rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+            >
+              Fechar e Retornar ao Funil
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function hydrateDraftDefaults(source: Lead | null | undefined): Lead {
+  return normalizeLead(source);
+}
+
+export function LeadDetailDrawer(props: LeadDetailDrawerProps) {
+  return (
+    <ModalErrorBoundary onClose={props.onClose}>
+      <LeadDetailDrawerContent {...props} />
+    </ModalErrorBoundary>
+  );
+}
+
+function LeadDetailDrawerContent({
   lead,
   teamMembers,
   activeUser,

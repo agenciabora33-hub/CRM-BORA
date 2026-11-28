@@ -265,6 +265,9 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
     prototypeStatus: lead.prototypeStatus || 'pending',
     prototypeUrl: lead.prototypeUrl || '',
     prototypeChecklist: JSON.stringify(lead.prototypeChecklist || DEFAULT_PROTOTYPE_CHECKLIST),
+    nextCallDate: lead.nextCallDate || '',
+    nextCallTime: lead.nextCallTime || '',
+    nextCallNote: lead.nextCallNote || '',
     serviceLogs: serializedLogs,
   };
 }

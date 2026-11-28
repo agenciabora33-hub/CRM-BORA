@@ -986,6 +986,13 @@ export function getCallReturnBadge(
   };
 }
 
+export function normalizeLead(raw: unknown, fallbackOwner: string = 'Cláudio'): Lead {
+  if (!raw || typeof raw !== 'object') {
+    return normalizeLeadFromRemote({}, fallbackOwner);
+  }
+  return normalizeLeadFromRemote(raw as Record<string, unknown>, fallbackOwner);
+}
+
 export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOwner: string): Lead {
   const validStatus = normalizeLeadStatus(raw.status);
 

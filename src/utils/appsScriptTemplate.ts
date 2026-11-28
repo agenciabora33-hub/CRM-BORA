@@ -31,7 +31,10 @@ const HEADERS = [
   'meetingUrl',
   'prototypeStatus',
   'prototypeUrl',
-  'prototypeChecklist'
+  'prototypeChecklist',
+  'nextCallDate',
+  'nextCallTime',
+  'nextCallNote'
 ];
 
 function getOrCreateLeadsSheet() {
