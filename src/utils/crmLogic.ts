@@ -298,6 +298,175 @@ export function getMeetingRadarSummary(
   };
 }
 
+export type AgendaQuickFilter = 'all' | 'overdue' | 'today_tomorrow' | 'missing_model';
+
+export interface AgendaQuickCounts {
+  all: number;
+  overdue: number;
+  todayTomorrow: number;
+  missingModel: number;
+}
+
+export function getAgendaQuickCounts(items: ScheduledMeetingItem[]): AgendaQuickCounts {
+  let overdue = 0;
+  let todayTomorrow = 0;
+  let missingModel = 0;
+
+  for (const item of items) {
+    if (item.bucket === 'overdue') overdue += 1;
+    if (item.bucket === 'today' || item.bucket === 'tomorrow') todayTomorrow += 1;
+    if ((item.lead.prototypeStatus || 'pending') !== 'ready') missingModel += 1;
+  }
+
+  return {
+    all: items.length,
+    overdue,
+    todayTomorrow,
+    missingModel,
+  };
+}
+
+export function filterAgendaItems(
+  items: ScheduledMeetingItem[],
+  options: { quickFilter: AgendaQuickFilter; search: string; prototypeStatus?: string }
+): ScheduledMeetingItem[] {
+  const q = options.search.trim().toLowerCase();
+  const protoFilter = options.prototypeStatus || 'all';
+
+  return items.filter((item) => {
+    const proto = item.lead.prototypeStatus || 'pending';
+    if (protoFilter !== 'all' && proto !== protoFilter) {
+      return false;
+    }
+
+    if (options.quickFilter === 'overdue' && item.bucket !== 'overdue') {
+      return false;
+    }
+    if (
+      options.quickFilter === 'today_tomorrow' &&
+      item.bucket !== 'today' &&
+      item.bucket !== 'tomorrow'
+    ) {
+      return false;
+    }
+    if (options.quickFilter === 'missing_model' && proto === 'ready') {
+      return false;
+    }
+
+    if (q) {
+      const haystack = [
+        item.lead.companyName,
+        item.lead.contactName,
+        item.lead.niche,
+        item.lead.websiteOrSocial,
+        item.lead.owner,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
+export type SmartAgendaGroupKey = 'overdue' | 'today' | 'week' | 'later';
+
+export interface SmartAgendaGroup {
+  key: SmartAgendaGroupKey;
+  label: string;
+  items: ScheduledMeetingItem[];
+}
+
+export function buildSmartAgendaGroups(items: ScheduledMeetingItem[]): SmartAgendaGroup[] {
+  const groups: SmartAgendaGroup[] = [
+    {
+      key: 'overdue',
+      label: '🔴 Em Atraso / Reagendar',
+      items: items.filter((item) => item.bucket === 'overdue'),
+    },
+    {
+      key: 'today',
+      label: '🔥 Hoje',
+      items: items.filter((item) => item.bucket === 'today'),
+    },
+    {
+      key: 'week',
+      label: '📅 Esta Semana',
+      items: items.filter((item) => item.bucket === 'tomorrow' || item.bucket === 'week'),
+    },
+    {
+      key: 'later',
+      label: '🗓️ Próximas Semanas',
+      items: items.filter((item) => item.bucket === 'later'),
+    },
+  ];
+
+  return groups.filter((group) => group.items.length > 0);
+}
+
+const WEEKDAYS_PT_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const;
+const MONTHS_PT_SHORT = [
+  'JAN',
+  'FEV',
+  'MAR',
+  'ABR',
+  'MAI',
+  'JUN',
+  'JUL',
+  'AGO',
+  'SET',
+  'OUT',
+  'NOV',
+  'DEZ',
+] as const;
+
+export function formatAgendaDayBadge(
+  dateStr: string,
+  bucket: AgendaBucket
+): { label: string; tone: 'overdue' | 'today' | 'tomorrow' | 'default' } {
+  if (bucket === 'today') {
+    return { label: 'HOJE', tone: 'today' };
+  }
+  if (bucket === 'tomorrow') {
+    return { label: 'AMANHÃ', tone: 'tomorrow' };
+  }
+
+  const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) {
+    return { label: formatDateBR(dateStr), tone: bucket === 'overdue' ? 'overdue' : 'default' };
+  }
+
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = match[3];
+  const dt = new Date(year, monthIdx, Number(day));
+  const weekday = WEEKDAYS_PT_SHORT[dt.getDay()] ?? '';
+  const month = MONTHS_PT_SHORT[monthIdx] ?? match[2];
+
+  return {
+    label: `${weekday}, ${day} ${month}`,
+    tone: bucket === 'overdue' ? 'overdue' : 'default',
+  };
+}
+
+export function getNextPrototypeStatus(current?: PrototypeStatus): PrototypeStatus {
+  if (current === 'pending' || !current) return 'in_progress';
+  if (current === 'in_progress') return 'ready';
+  return 'pending';
+}
+
+export function getAgendaDiagnosticSummary(lead: Lead): string {
+  const raw = (lead.websiteOrSocial || '').trim();
+  if (raw) return raw;
+  const hasSite = Boolean((lead.websiteUrl || '').trim());
+  const hasGbp = Boolean((lead.googleBusinessUrl || '').trim());
+  if (!hasSite && !hasGbp) return 'Sem site e sem Google Perfil cadastrados';
+  if (!hasSite) return 'Sem site cadastrado';
+  if (!hasGbp) return 'Sem Google Meu Negócio cadastrado';
+  return 'Site e presença digital para auditoria';
+}
+
 export interface CardPrimaryStatusBadge {
   kind: 'meeting' | 'overdue' | 'today';
   label: string;

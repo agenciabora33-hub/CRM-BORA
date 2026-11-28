@@ -3,18 +3,24 @@ import assert from 'node:assert/strict';
 import {
   appendDatedNote,
   buildMeetingReminderWhatsAppUrl,
+  buildSmartAgendaGroups,
   buildWhatsAppUrl,
   composeDiagnosticValue,
   computeDashboardMetrics,
+  filterAgendaItems,
   filterLeads,
+  formatAgendaDayBadge,
   formatCompactLeadSubline,
   formatCurrencyBRL,
   formatDateBR,
   generateCsvContent,
+  getAgendaDiagnosticSummary,
+  getAgendaQuickCounts,
   getCardPrimaryStatusBadge,
   getFollowUpAlerts,
   getFollowUpUrgency,
   getMeetingRadarSummary,
+  getNextPrototypeStatus,
   getOwnerInitial,
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
@@ -672,3 +678,93 @@ test('getOwnerInitial, formatCompactLeadSubline, and getCardPrimaryStatusBadge r
   };
   assert.equal(getCardPrimaryStatusBadge(closedLead, refDate), null);
 });
+
+test('smart agenda grouping, quick filters, day badge formatting, and prototype cycling work cleanly', () => {
+  const refDate = new Date('2026-11-28T10:00:00');
+  const agendaLeads: Lead[] = [
+    {
+      ...sampleLeads[0],
+      id: 'a-overdue',
+      companyName: 'Atrasada Solar',
+      contactName: 'Heitor',
+      status: 'Reunião / Proposta',
+      nextFollowUp: '2026-11-26',
+      meetingTime: '11:00',
+      prototypeStatus: 'pending',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'a-today',
+      companyName: 'Hoje Clínica',
+      contactName: 'Camila',
+      status: 'Reunião / Proposta',
+      nextFollowUp: '2026-11-28',
+      meetingTime: '15:00',
+      prototypeStatus: 'in_progress',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'a-tomorrow',
+      companyName: 'Amanhã Advocacia',
+      contactName: 'Lucas',
+      status: 'Agendados',
+      nextFollowUp: '2026-11-29',
+      meetingTime: '',
+      prototypeStatus: 'ready',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'a-later',
+      companyName: 'Dezembro Arquitetura',
+      contactName: 'Paula',
+      status: 'Agendados',
+      nextFollowUp: '2026-12-10',
+      meetingTime: '16:00',
+      prototypeStatus: 'pending',
+    },
+  ];
+
+  const radar = getMeetingRadarSummary(agendaLeads, refDate);
+  const counts = getAgendaQuickCounts(radar.scheduledMeetings);
+  assert.deepEqual(counts, {
+    all: 4,
+    overdue: 1,
+    todayTomorrow: 2,
+    missingModel: 3,
+  });
+
+  const smartGroups = buildSmartAgendaGroups(radar.scheduledMeetings);
+  assert.deepEqual(
+    smartGroups.map((g) => g.key),
+    ['overdue', 'today', 'week', 'later']
+  );
+
+  assert.equal(
+    filterAgendaItems(radar.scheduledMeetings, { quickFilter: 'today_tomorrow', search: '' }).length,
+    2
+  );
+  assert.equal(
+    filterAgendaItems(radar.scheduledMeetings, { quickFilter: 'missing_model', search: 'heitor' }).length,
+    1
+  );
+
+  assert.deepEqual(formatAgendaDayBadge('2026-11-28', 'today'), { label: 'HOJE', tone: 'today' });
+  assert.deepEqual(formatAgendaDayBadge('2026-11-29', 'tomorrow'), {
+    label: 'AMANHÃ',
+    tone: 'tomorrow',
+  });
+  assert.deepEqual(formatAgendaDayBadge('2026-11-30', 'week'), {
+    label: 'SEG, 30 NOV',
+    tone: 'default',
+  });
+
+  assert.equal(getNextPrototypeStatus('pending'), 'in_progress');
+  assert.equal(getNextPrototypeStatus('in_progress'), 'ready');
+  assert.equal(getNextPrototypeStatus('ready'), 'pending');
+
+  assert.equal(
+    getAgendaDiagnosticSummary({ ...sampleLeads[0], websiteOrSocial: '', websiteUrl: '', googleBusinessUrl: '' }),
+    'Sem site e sem Google Perfil cadastrados'
+  );
+});
+
