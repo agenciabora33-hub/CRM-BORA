@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { LEAD_STATUSES, Lead, LeadStatus } from '../types/crm';
-import { filterLeads, formatCurrencyBRL, NICHE_SUGGESTIONS } from '../utils/crmLogic';
+import {
+  filterLeads,
+  formatCurrencyBRL,
+  isLeadPendingPrototypeForMeeting,
+  NICHE_SUGGESTIONS,
+} from '../utils/crmLogic';
 import { KanbanCard } from './KanbanCard';
 
 interface KanbanBoardProps {
   leads: Lead[];
   teamMembers: [string, string];
+  prototypeQueueOnly?: boolean;
+  onClearPrototypeQueue?: () => void;
   onSelectLead: (lead: Lead) => void;
   onIncrementCall: (leadId: string) => void;
   onMoveStatus: (leadId: string, nextStatus: LeadStatus) => void;
@@ -25,6 +32,8 @@ const STAGE_DOT_COLORS: Record<LeadStatus, string> = {
 export function KanbanBoard({
   leads,
   teamMembers,
+  prototypeQueueOnly = false,
+  onClearPrototypeQueue,
   onSelectLead,
   onIncrementCall,
   onMoveStatus,
@@ -51,19 +60,19 @@ export function KanbanBoard({
     [leads]
   );
 
-  const visibleLeads = useMemo(
-    () =>
-      filterLeads(leads, {
-        search,
-        owner: ownerFilter,
-        niche: nicheFilter,
-        followUpFilter,
-        sortBy,
-      }),
-    [leads, search, ownerFilter, nicheFilter, followUpFilter, sortBy]
-  );
+  const visibleLeads = useMemo(() => {
+    const base = filterLeads(leads, {
+      search,
+      owner: ownerFilter,
+      niche: nicheFilter,
+      followUpFilter,
+      sortBy,
+    });
+    return prototypeQueueOnly ? base.filter(isLeadPendingPrototypeForMeeting) : base;
+  }, [leads, search, ownerFilter, nicheFilter, followUpFilter, sortBy, prototypeQueueOnly]);
 
   const hasActiveFilters =
+    prototypeQueueOnly ||
     search.trim() !== '' ||
     ownerFilter !== 'all' ||
     nicheFilter !== 'all' ||
@@ -75,6 +84,7 @@ export function KanbanBoard({
     setNicheFilter('all');
     setFollowUpFilter('all');
     setSortBy('recent');
+    onClearPrototypeQueue?.();
   };
 
   const handleDragStart = (e: React.DragEvent<HTMLElement>, leadId: string) => {
@@ -185,6 +195,17 @@ export function KanbanBoard({
             <option value="today">Para hoje</option>
             <option value="upcoming">Vencidos + próximos 3 dias</option>
           </select>
+
+          {prototypeQueueOnly && (
+            <button
+              type="button"
+              onClick={() => onClearPrototypeQueue?.()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-orange-500/40 bg-orange-500/15 px-2.5 py-1.5 text-xs font-semibold text-orange-200 hover:bg-orange-500/25 cursor-pointer whitespace-nowrap"
+            >
+              <span>Fila de Produção</span>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           {hasActiveFilters && (
             <button

@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { AgendaView } from './components/AgendaView';
 import { DashboardView } from './components/DashboardView';
 import { FollowUpAlertBar } from './components/FollowUpAlertBar';
 import { Header } from './components/Header';
 import { KanbanBoard } from './components/KanbanBoard';
 import { LeadDetailDrawer } from './components/LeadDetailDrawer';
+import { MeetingRadarBar } from './components/MeetingRadarBar';
 import { NewProspectModal } from './components/NewProspectModal';
 import { PartnerSelectModal } from './components/PartnerSelectModal';
 import { SettingsModal } from './components/SettingsModal';
@@ -44,6 +46,7 @@ export default function App() {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [newModalStatus, setNewModalStatus] = useState<LeadStatus>('Para Prospectar');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [prototypeQueueOnly, setPrototypeQueueOnly] = useState(false);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
 
@@ -75,16 +78,43 @@ export default function App() {
       />
 
       <main className="flex-1 max-w-[1760px] w-full min-w-0 mx-auto px-3 sm:px-5 pt-28 md:pt-20 pb-6">
+        <MeetingRadarBar
+          leads={leads}
+          prototypeQueueActive={prototypeQueueOnly && activeView === 'kanban'}
+          onTogglePrototypeQueue={() => {
+            if (activeView !== 'kanban') {
+              setActiveView('kanban');
+              setPrototypeQueueOnly(true);
+            } else {
+              setPrototypeQueueOnly((prev) => !prev);
+            }
+          }}
+          onSelectLead={handleSelectLead}
+          onOpenAgenda={() => setActiveView('agenda')}
+        />
+
         <FollowUpAlertBar leads={leads} onSelectLead={handleSelectLead} />
 
         {activeView === 'kanban' && (
           <KanbanBoard
             leads={leads}
             teamMembers={settings.teamMembers}
+            prototypeQueueOnly={prototypeQueueOnly}
+            onClearPrototypeQueue={() => setPrototypeQueueOnly(false)}
             onSelectLead={handleSelectLead}
             onIncrementCall={incrementCall}
             onMoveStatus={moveLeadStatus}
             onOpenNewProspect={handleOpenNewProspect}
+          />
+        )}
+
+        {activeView === 'agenda' && (
+          <AgendaView
+            leads={leads}
+            teamMembers={settings.teamMembers}
+            activeUser={settings.activeUser}
+            onSelectLead={handleSelectLead}
+            onUpdateLead={updateLead}
           />
         )}
 

@@ -25,7 +25,13 @@ const HEADERS = [
   'estimatedValue',
   'nextFollowUp',
   'notes',
-  'serviceLogs'
+  'serviceLogs',
+  'meetingTime',
+  'meetingFormat',
+  'meetingUrl',
+  'prototypeStatus',
+  'prototypeUrl',
+  'prototypeChecklist'
 ];
 
 function getOrCreateLeadsSheet() {
@@ -170,6 +176,15 @@ function leadToRow(lead, activeHeaders) {
       }
       return serialized;
     }
+    if (key === 'prototypeChecklist') {
+      if (val && typeof val === 'object') {
+        return JSON.stringify(val);
+      }
+      if (typeof val === 'string' && val.trim()) {
+        return val;
+      }
+      return '{}';
+    }
     return val !== undefined && val !== null ? String(val) : '';
   });
 }
@@ -184,6 +199,10 @@ function rowToLead(row, activeHeaders) {
       obj[key] = Number(val) || 0;
     } else if (key === 'serviceLogs') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
+    } else if (key === 'prototypeChecklist') {
+      obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '{}';
+    } else if (key === 'meetingTime' && val instanceof Date) {
+      obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'HH:mm');
     } else if (key === 'nextFollowUp' && val instanceof Date) {
       obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
     } else if ((key === 'createdAt' || key === 'updatedAt') && val instanceof Date) {

@@ -67,6 +67,9 @@ test('APPS_SCRIPT_CODE supports JSONP callback, header migration, serviceLogs, a
   assert.match(APPS_SCRIPT_CODE, /CONFIG_SHEET_NAME = 'Config'/);
   assert.match(APPS_SCRIPT_CODE, /syncSettings/);
   assert.match(APPS_SCRIPT_CODE, /readRemoteSettings/);
+  assert.match(APPS_SCRIPT_CODE, /'meetingTime'/);
+  assert.match(APPS_SCRIPT_CODE, /'prototypeStatus'/);
+  assert.match(APPS_SCRIPT_CODE, /'prototypeChecklist'/);
 });
 
 test('serializePayloadForSheets encodes serviceLogs as JSON string for create, update, and syncAll', () => {
@@ -103,16 +106,19 @@ test('serializePayloadForSheets encodes serviceLogs as JSON string for create, u
   };
 
   const updatePayload = serializePayloadForSheets({ action: 'update', lead }) as {
-    lead: { serviceLogs: unknown };
+    lead: { serviceLogs: unknown; prototypeChecklist: unknown };
   };
   assert.equal(typeof updatePayload.lead.serviceLogs, 'string');
+  assert.equal(typeof updatePayload.lead.prototypeChecklist, 'string');
   assert.doesNotMatch(String(updatePayload.lead.serviceLogs), /\[object Object\]/);
+  assert.doesNotMatch(String(updatePayload.lead.prototypeChecklist), /\[object Object\]/);
   const parsed = JSON.parse(String(updatePayload.lead.serviceLogs));
   assert.equal(parsed[0].author, 'Elis');
 
   const syncAllPayload = serializePayloadForSheets({ action: 'syncAll', leads: [lead] }) as {
-    leads: Array<{ serviceLogs: unknown }>;
+    leads: Array<{ serviceLogs: unknown; prototypeChecklist: unknown }>;
   };
   assert.equal(typeof syncAllPayload.leads[0].serviceLogs, 'string');
+  assert.equal(typeof syncAllPayload.leads[0].prototypeChecklist, 'string');
 });
 

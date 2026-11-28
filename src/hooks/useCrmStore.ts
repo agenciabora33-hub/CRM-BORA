@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSeedLeads, DEFAULT_SETTINGS } from '../data/seedLeads';
 import { AgencySettings, Lead, LeadStatus, ServiceLog, ToastMessage } from '../types/crm';
 import {
+  DEFAULT_PROTOTYPE_CHECKLIST,
   generateUuid,
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
   normalizeLeadStatus,
+  normalizeMeetingFormat,
+  normalizePrototypeChecklist,
+  normalizePrototypeStatus,
   parseServiceLogsValue,
 } from '../utils/crmLogic';
 import {
@@ -42,6 +46,12 @@ function loadInitialLeads(): Lead[] {
           facebookUrl: item.facebookUrl ?? '',
           otherSocialUrl: item.otherSocialUrl ?? '',
           serviceLogs: parseServiceLogsValue(item.serviceLogs, item.owner || DEFAULT_SETTINGS.activeUser),
+          meetingTime: typeof item.meetingTime === 'string' ? item.meetingTime : '',
+          meetingFormat: normalizeMeetingFormat(item.meetingFormat),
+          meetingUrl: typeof item.meetingUrl === 'string' ? item.meetingUrl : '',
+          prototypeStatus: normalizePrototypeStatus(item.prototypeStatus),
+          prototypeUrl: typeof item.prototypeUrl === 'string' ? item.prototypeUrl : '',
+          prototypeChecklist: normalizePrototypeChecklist(item.prototypeChecklist),
         }));
       }
     }
@@ -328,6 +338,7 @@ export function useCrmStore() {
             mergeRemoteLeads(prev, workspace.leads, workspace.hasServiceLogsColumn, {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
+              hasMeetingColumns: workspace.hasMeetingColumns,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);
@@ -399,6 +410,12 @@ export function useCrmStore() {
         nextFollowUp: input.nextFollowUp || '',
         notes: input.notes.trim(),
         serviceLogs: [],
+        meetingTime: '',
+        meetingFormat: 'Online / Meet',
+        meetingUrl: '',
+        prototypeStatus: 'pending',
+        prototypeUrl: '',
+        prototypeChecklist: { ...DEFAULT_PROTOTYPE_CHECKLIST },
       };
 
       commitLeads((prev) => [newLead, ...prev]);
@@ -647,6 +664,7 @@ export function useCrmStore() {
             mergeRemoteLeads(prev, remoteLeads, workspace.hasServiceLogsColumn, {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
+              hasMeetingColumns: workspace.hasMeetingColumns,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);

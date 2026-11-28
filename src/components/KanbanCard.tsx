@@ -126,6 +126,7 @@ export function KanbanCard({
             {urgency === 'overdue'
               ? `Atrasado (${formatDateBR(lead.nextFollowUp)})`
               : 'Retorno hoje'}
+            {lead.meetingTime ? ` · ${lead.meetingTime}` : ''}
           </span>
         </div>
       )}

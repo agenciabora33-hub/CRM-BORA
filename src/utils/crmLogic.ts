@@ -1,4 +1,13 @@
-import { FollowUpUrgency, LEAD_STATUSES, Lead, LeadStatus, ServiceLog } from '../types/crm';
+import {
+  FollowUpUrgency,
+  LEAD_STATUSES,
+  Lead,
+  LeadStatus,
+  MeetingFormat,
+  PrototypeChecklist,
+  PrototypeStatus,
+  ServiceLog,
+} from '../types/crm';
 
 export const NICHE_SUGGESTIONS = [
   'Clínica',
@@ -8,6 +17,36 @@ export const NICHE_SUGGESTIONS = [
   'Estética',
   'Outro',
 ] as const;
+
+export const DIAGNOSTIC_TAGS = [
+  'Sem Site',
+  'Site Antigo/Ruim',
+  'Sem GBP',
+  'GBP Desatualizado',
+  'Não aparece no Google',
+  'Anúncios Ruins',
+] as const;
+
+export const MEETING_TIME_SHORTCUTS = [
+  '09:00',
+  '10:00',
+  '14:00',
+  '15:00',
+  '16:00',
+  '17:00',
+] as const;
+
+export const MEETING_FORMATS: readonly MeetingFormat[] = [
+  'Online / Meet',
+  'Presencial',
+  'WhatsApp Vídeo',
+];
+
+export const DEFAULT_PROTOTYPE_CHECKLIST: PrototypeChecklist = {
+  auditedSiteGbp: false,
+  adaptedToNiche: false,
+  testedMobile: false,
+};
 
 export function formatCurrencyBRL(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;
@@ -97,6 +136,166 @@ export function buildWhatsAppUrl(phone: string): string | null {
   if (digits.length < 8) return null;
   const normalized = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
   return `https://wa.me/${normalized}`;
+}
+
+export function buildMeetingReminderWhatsAppUrl(lead: Lead): string | null {
+  const baseUrl = buildWhatsAppUrl(lead.phone);
+  if (!baseUrl) return null;
+
+  const contact = lead.contactName?.trim() || lead.companyName?.trim() || 'tudo bem';
+  const dateLabel = lead.nextFollowUp ? formatDateBR(lead.nextFollowUp) : 'a confirmar';
+  const timeLabel = lead.meetingTime?.trim() ? ` às ${lead.meetingTime.trim()}` : '';
+  const formatLabel = lead.meetingFormat || 'Online / Meet';
+  const linkNormalized = normalizeExternalUrl(lead.meetingUrl || '');
+  const linkLine = linkNormalized ? `\nLink da reunião: ${linkNormalized}` : '';
+
+  const message = `Olá, ${contact}! Passando para confirmar nossa reunião (${formatLabel}) da ${lead.companyName} para o dia ${dateLabel}${timeLabel}, onde vamos apresentar o rascunho do novo site.${linkLine}\nAté lá!`;
+  return `${baseUrl}?text=${encodeURIComponent(message)}`;
+}
+
+export function parseDiagnosticValue(raw: string): {
+  selectedTags: string[];
+  customText: string;
+} {
+  const tokens = (raw || '')
+    .split(/[,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const selectedTags: string[] = [];
+  const customParts: string[] = [];
+  const tagByLower = new Map(DIAGNOSTIC_TAGS.map((tag) => [tag.toLowerCase(), tag]));
+
+  for (const token of tokens) {
+    const matched = tagByLower.get(token.toLowerCase());
+    if (matched) {
+      if (!selectedTags.includes(matched)) {
+        selectedTags.push(matched);
+      }
+    } else {
+      customParts.push(token);
+    }
+  }
+
+  return {
+    selectedTags,
+    customText: customParts.join(', '),
+  };
+}
+
+export function composeDiagnosticValue(selectedTags: string[], customText: string): string {
+  const cleanTags = DIAGNOSTIC_TAGS.filter((tag) => selectedTags.includes(tag));
+  const trimmedCustom = customText.trim();
+  const parts = trimmedCustom ? [...cleanTags, trimmedCustom] : cleanTags;
+  return parts.join(', ');
+}
+
+export function toggleDiagnosticTag(raw: string, tag: string): string {
+  const { selectedTags, customText } = parseDiagnosticValue(raw);
+  const exists = selectedTags.includes(tag);
+  const nextTags = exists ? selectedTags.filter((t) => t !== tag) : [...selectedTags, tag];
+  return composeDiagnosticValue(nextTags, customText);
+}
+
+export type AgendaBucket = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later';
+
+export interface ScheduledMeetingItem {
+  lead: Lead;
+  bucket: AgendaBucket;
+  dateStr: string;
+  timeStr: string;
+}
+
+export interface MeetingRadarSummary {
+  scheduledMeetings: ScheduledMeetingItem[];
+  nextMeeting: ScheduledMeetingItem | null;
+  pendingPrototypeLeads: Lead[];
+  pendingPrototypeCount: number;
+  agendaGroups: { bucket: AgendaBucket; label: string; items: ScheduledMeetingItem[] }[];
+}
+
+export function isScheduledMeetingLead(lead: Lead): boolean {
+  if (lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+    return false;
+  }
+  const hasDate = Boolean(lead.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(lead.nextFollowUp));
+  if (!hasDate) return false;
+  return (
+    lead.status === 'Reunião / Proposta' ||
+    lead.status === 'Agendados' ||
+    Boolean(lead.meetingTime?.trim()) ||
+    Boolean(lead.meetingUrl?.trim())
+  );
+}
+
+export function isLeadPendingPrototypeForMeeting(lead: Lead): boolean {
+  if (!isScheduledMeetingLead(lead)) return false;
+  return (lead.prototypeStatus || 'pending') !== 'ready';
+}
+
+export function getMeetingRadarSummary(
+  leads: Lead[],
+  referenceDate: Date = new Date()
+): MeetingRadarSummary {
+  const todayStr = getTodayIsoDate(referenceDate);
+  const todayDate = new Date(`${todayStr}T00:00:00`);
+  const tomorrowDate = new Date(todayDate);
+  tomorrowDate.setDate(todayDate.getDate() + 1);
+  const tomorrowStr = getTodayIsoDate(tomorrowDate);
+  const weekEndDate = new Date(todayDate);
+  weekEndDate.setDate(todayDate.getDate() + 7);
+  const weekEndStr = getTodayIsoDate(weekEndDate);
+
+  const items: ScheduledMeetingItem[] = leads
+    .filter(isScheduledMeetingLead)
+    .map((lead) => {
+      const dateStr = lead.nextFollowUp.slice(0, 10);
+      const timeStr = (lead.meetingTime || '').trim();
+      let bucket: AgendaBucket = 'later';
+      if (dateStr < todayStr) bucket = 'overdue';
+      else if (dateStr === todayStr) bucket = 'today';
+      else if (dateStr === tomorrowStr) bucket = 'tomorrow';
+      else if (dateStr <= weekEndStr) bucket = 'week';
+
+      return { lead, bucket, dateStr, timeStr };
+    })
+    .sort((a, b) => {
+      if (a.dateStr !== b.dateStr) return a.dateStr.localeCompare(b.dateStr);
+      const timeA = a.timeStr || '23:59';
+      const timeB = b.timeStr || '23:59';
+      if (timeA !== timeB) return timeA.localeCompare(timeB);
+      return a.lead.companyName.localeCompare(b.lead.companyName);
+    });
+
+  const upcomingItems = items.filter((item) => item.dateStr >= todayStr);
+  const nextMeeting = upcomingItems[0] ?? items[0] ?? null;
+
+  const pendingPrototypeLeads = items
+    .map((i) => i.lead)
+    .filter((lead) => (lead.prototypeStatus || 'pending') !== 'ready');
+
+  const bucketMeta: { bucket: AgendaBucket; label: string }[] = [
+    { bucket: 'overdue', label: 'Em atraso' },
+    { bucket: 'today', label: 'Hoje' },
+    { bucket: 'tomorrow', label: 'Amanhã' },
+    { bucket: 'week', label: 'Esta semana' },
+    { bucket: 'later', label: 'Próximas semanas' },
+  ];
+
+  const agendaGroups = bucketMeta
+    .map((meta) => ({
+      ...meta,
+      items: items.filter((item) => item.bucket === meta.bucket),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  return {
+    scheduledMeetings: items,
+    nextMeeting,
+    pendingPrototypeLeads,
+    pendingPrototypeCount: pendingPrototypeLeads.length,
+    agendaGroups,
+  };
 }
 
 export function normalizeExternalUrl(raw: string): string | null {
@@ -404,6 +603,11 @@ function normalizeServiceLogItem(rawItem: unknown, fallbackOwner: string): Servi
     ? (mappedTargetStatus as LeadStatus)
     : undefined;
 
+  const rawScheduledBadge =
+    typeof item.scheduledBadge === 'string' && item.scheduledBadge.trim()
+      ? item.scheduledBadge.trim()
+      : undefined;
+
   return {
     id: String(item.id || generateUuid()),
     timestamp: String(item.timestamp || new Date().toLocaleString('pt-BR')),
@@ -411,6 +615,7 @@ function normalizeServiceLogItem(rawItem: unknown, fallbackOwner: string): Servi
     content,
     ...(contactType ? { contactType } : {}),
     ...(targetStatus ? { targetStatus } : {}),
+    ...(rawScheduledBadge ? { scheduledBadge: rawScheduledBadge } : {}),
   };
 }
 
@@ -435,10 +640,51 @@ export function parseServiceLogsValue(rawValue: unknown, fallbackOwner: string):
   return [];
 }
 
+const VALID_MEETING_FORMATS = new Set<string>(['Online / Meet', 'Presencial', 'WhatsApp Vídeo']);
+const VALID_PROTOTYPE_STATUSES = new Set<string>(['pending', 'in_progress', 'ready']);
+
+export function normalizeMeetingFormat(raw: unknown): MeetingFormat {
+  const val = String(raw ?? '').trim();
+  return VALID_MEETING_FORMATS.has(val) ? (val as MeetingFormat) : 'Online / Meet';
+}
+
+export function normalizePrototypeStatus(raw: unknown): PrototypeStatus {
+  const val = String(raw ?? '').trim();
+  return VALID_PROTOTYPE_STATUSES.has(val) ? (val as PrototypeStatus) : 'pending';
+}
+
+export function normalizePrototypeChecklist(raw: unknown): PrototypeChecklist {
+  let obj: Record<string, unknown> | null = null;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      obj = null;
+    }
+  }
+  if (!obj) {
+    return { ...DEFAULT_PROTOTYPE_CHECKLIST };
+  }
+  return {
+    auditedSiteGbp: Boolean(obj.auditedSiteGbp),
+    adaptedToNiche: Boolean(obj.adaptedToNiche),
+    testedMobile: Boolean(obj.testedMobile),
+  };
+}
+
 export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOwner: string): Lead {
   const validStatus = normalizeLeadStatus(raw.status);
 
   const parsedServiceLogs = parseServiceLogsValue(raw.serviceLogs, fallbackOwner);
+  const rawMeetingTime = String(raw.meetingTime ?? '').trim();
+  const normalizedMeetingTime = /^\d{2}:\d{2}/.test(rawMeetingTime)
+    ? rawMeetingTime.slice(0, 5)
+    : '';
 
   return {
     id: String(raw.id || generateUuid()),
@@ -461,6 +707,12 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     nextFollowUp: raw.nextFollowUp ? String(raw.nextFollowUp).slice(0, 10) : '',
     notes: String(raw.notes || ''),
     serviceLogs: parsedServiceLogs,
+    meetingTime: normalizedMeetingTime,
+    meetingFormat: normalizeMeetingFormat(raw.meetingFormat),
+    meetingUrl: String(raw.meetingUrl || ''),
+    prototypeStatus: normalizePrototypeStatus(raw.prototypeStatus),
+    prototypeUrl: String(raw.prototypeUrl || ''),
+    prototypeChecklist: normalizePrototypeChecklist(raw.prototypeChecklist),
   };
 }
 
@@ -490,6 +742,7 @@ export function mergeServiceLogsById(
 export interface MergeRemoteLeadsOptions {
   deletedLogIds?: ReadonlySet<string>;
   unparsedServiceLogIds?: ReadonlySet<string>;
+  hasMeetingColumns?: boolean;
 }
 
 export function mergeRemoteLeads(
@@ -498,7 +751,7 @@ export function mergeRemoteLeads(
   hasServiceLogsColumn: boolean,
   options: MergeRemoteLeadsOptions = {}
 ): Lead[] {
-  const { deletedLogIds, unparsedServiceLogIds } = options;
+  const { deletedLogIds, unparsedServiceLogIds, hasMeetingColumns = true } = options;
   const localById = new Map(localLeads.map((lead) => [lead.id, lead]));
 
   return remoteLeads.map((remote) => {
@@ -518,6 +771,17 @@ export function mergeRemoteLeads(
     const remoteLogs = Array.isArray(remote.serviceLogs) ? remote.serviceLogs : [];
     const remoteWasCorrupted = Boolean(unparsedServiceLogIds?.has(remote.id));
 
+    const preserveLocalMeetingFields = !hasMeetingColumns
+      ? {
+          meetingTime: local.meetingTime ?? remote.meetingTime ?? '',
+          meetingFormat: local.meetingFormat ?? remote.meetingFormat ?? 'Online / Meet',
+          meetingUrl: local.meetingUrl ?? remote.meetingUrl ?? '',
+          prototypeStatus: local.prototypeStatus ?? remote.prototypeStatus ?? 'pending',
+          prototypeUrl: local.prototypeUrl ?? remote.prototypeUrl ?? '',
+          prototypeChecklist: local.prototypeChecklist ?? remote.prototypeChecklist ?? { ...DEFAULT_PROTOTYPE_CHECKLIST },
+        }
+      : {};
+
     if (localTs > remoteTs) {
       return {
         ...local,
@@ -528,12 +792,14 @@ export function mergeRemoteLeads(
     if (!hasServiceLogsColumn || remoteWasCorrupted) {
       return {
         ...remote,
+        ...preserveLocalMeetingFields,
         serviceLogs: mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds),
       };
     }
 
     return {
       ...remote,
+      ...preserveLocalMeetingFields,
       serviceLogs:
         remoteLogs.length > 0
           ? mergeServiceLogsById(remoteLogs, localTs === remoteTs ? localLogs : [], deletedLogIds)

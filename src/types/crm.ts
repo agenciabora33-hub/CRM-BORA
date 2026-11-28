@@ -9,6 +9,16 @@ export const LEAD_STATUSES = [
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+export type MeetingFormat = 'Online / Meet' | 'Presencial' | 'WhatsApp Vídeo';
+
+export type PrototypeStatus = 'pending' | 'in_progress' | 'ready';
+
+export interface PrototypeChecklist {
+  auditedSiteGbp: boolean;
+  adaptedToNiche: boolean;
+  testedMobile: boolean;
+}
+
 export interface ServiceLog {
   id: string;
   timestamp: string;
@@ -16,6 +26,7 @@ export interface ServiceLog {
   content: string;
   contactType?: 'Ligação' | 'WhatsApp' | 'Pessoal';
   targetStatus?: LeadStatus;
+  scheduledBadge?: string;
 }
 
 export interface Lead {
@@ -39,6 +50,12 @@ export interface Lead {
   nextFollowUp: string;
   notes: string;
   serviceLogs?: ServiceLog[];
+  meetingTime?: string;
+  meetingFormat?: MeetingFormat;
+  meetingUrl?: string;
+  prototypeStatus?: PrototypeStatus;
+  prototypeUrl?: string;
+  prototypeChecklist?: PrototypeChecklist;
 }
 
 export interface AgencySettings {
@@ -50,7 +67,7 @@ export interface AgencySettings {
   lastSyncedAt: string | null;
 }
 
-export type AppView = 'kanban' | 'dashboard' | 'table';
+export type AppView = 'kanban' | 'agenda' | 'dashboard' | 'table';
 
 export type FollowUpUrgency = 'overdue' | 'today' | 'upcoming' | 'future' | 'none';
 

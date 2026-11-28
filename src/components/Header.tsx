@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   BarChart3,
+  Calendar,
   Columns3,
   Plus,
   RefreshCw,
@@ -23,10 +24,11 @@ interface HeaderProps {
   onOpenSettings: () => void;
 }
 
-const NAV_ITEMS: { id: AppView; label: string; icon: typeof Columns3 }[] = [
-  { id: 'kanban', label: 'Kanban', icon: Columns3 },
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-  { id: 'table', label: 'Tabela', icon: Table2 },
+const NAV_ITEMS: { id: AppView; label: string; mobileLabel: string; icon: typeof Columns3 }[] = [
+  { id: 'kanban', label: 'Kanban', mobileLabel: 'Kanban', icon: Columns3 },
+  { id: 'agenda', label: 'Agenda de Reuniões', mobileLabel: 'Agenda', icon: Calendar },
+  { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Dashboard', icon: BarChart3 },
+  { id: 'table', label: 'Tabela', mobileLabel: 'Tabela', icon: Table2 },
 ];
 
 export function Header({
@@ -88,13 +90,13 @@ export function Header({
                   type="button"
                   onClick={() => onChangeView(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 text-xs xl:text-sm font-medium rounded-md whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     isActive
                       ? 'bg-[#18181B] text-white border border-zinc-700/80 shadow-xs'
                       : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 ${isActive ? 'text-[#F97316]' : ''}`} />
+                  <Icon className={`h-3.5 w-3.5 xl:h-4 xl:w-4 ${isActive ? 'text-[#F97316]' : ''}`} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -213,7 +215,7 @@ export function Header({
                   }`}
                 >
                   <Icon className={`h-3 w-3 shrink-0 ${isActive ? 'text-[#F97316]' : ''}`} />
-                  <span>{item.label}</span>
+                  <span>{item.mobileLabel}</span>
                 </button>
               );
             })}

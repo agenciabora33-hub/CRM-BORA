@@ -1,5 +1,5 @@
 import { Lead } from '../types/crm';
-import { normalizeLeadFromRemote } from './crmLogic';
+import { DEFAULT_PROTOTYPE_CHECKLIST, normalizeLeadFromRemote } from './crmLogic';
 
 export interface RemoteAgencySettings {
   companyName?: string;
@@ -12,6 +12,7 @@ export interface SheetsFetchResult {
   leads: Lead[];
   settings: RemoteAgencySettings | null;
   hasServiceLogsColumn: boolean;
+  hasMeetingColumns: boolean;
   unparsedServiceLogIds: string[];
 }
 
@@ -258,6 +259,12 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
   }
   return {
     ...lead,
+    meetingTime: lead.meetingTime || '',
+    meetingFormat: lead.meetingFormat || 'Online / Meet',
+    meetingUrl: lead.meetingUrl || '',
+    prototypeStatus: lead.prototypeStatus || 'pending',
+    prototypeUrl: lead.prototypeUrl || '',
+    prototypeChecklist: JSON.stringify(lead.prototypeChecklist || DEFAULT_PROTOTYPE_CHECKLIST),
     serviceLogs: serializedLogs,
   };
 }
@@ -283,6 +290,11 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
   const hasServiceLogsColumn = rawLeads.some((item) =>
     Object.prototype.hasOwnProperty.call(item, 'serviceLogs')
   );
+  const hasMeetingColumns = rawLeads.some(
+    (item) =>
+      Object.prototype.hasOwnProperty.call(item, 'prototypeStatus') ||
+      Object.prototype.hasOwnProperty.call(item, 'meetingTime')
+  );
   const unparsedServiceLogIds: string[] = [];
   const leads = rawLeads.map((item) => {
     const normalized = normalizeLeadFromRemote(item, fallbackOwner);
@@ -302,6 +314,7 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
     leads,
     settings: normalizeRemoteSettings(data.settings),
     hasServiceLogsColumn,
+    hasMeetingColumns,
     unparsedServiceLogIds,
   };
 }

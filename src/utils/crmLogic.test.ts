@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendDatedNote,
+  buildMeetingReminderWhatsAppUrl,
   buildWhatsAppUrl,
+  composeDiagnosticValue,
   computeDashboardMetrics,
   filterLeads,
   formatCurrencyBRL,
@@ -10,11 +12,14 @@ import {
   generateCsvContent,
   getFollowUpAlerts,
   getFollowUpUrgency,
+  getMeetingRadarSummary,
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
   normalizeExternalUrl,
   normalizeLeadFromRemote,
+  parseDiagnosticValue,
+  toggleDiagnosticTag,
 } from './crmLogic';
 import { LEAD_STATUSES, Lead } from '../types/crm';
 
@@ -499,6 +504,120 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     ['log-new']
   );
 });
+
+test('diagnostic tag helpers toggle tags cleanly while preserving legacy free-text notes', () => {
+  const legacy = 'SITE, GBP';
+  const toggled = toggleDiagnosticTag(legacy, 'Sem Site');
+  assert.equal(toggled, 'Sem Site, SITE, GBP');
+  const toggledSecond = toggleDiagnosticTag(toggled, 'GBP Desatualizado');
+  assert.equal(toggledSecond, 'Sem Site, GBP Desatualizado, SITE, GBP');
+  const untoggled = toggleDiagnosticTag(toggledSecond, 'Sem Site');
+  assert.equal(untoggled, 'GBP Desatualizado, SITE, GBP');
+
+  const parsed = parseDiagnosticValue('Site Antigo/Ruim, Instagram parado');
+  assert.deepEqual(parsed.selectedTags, ['Site Antigo/Ruim']);
+  assert.equal(parsed.customText, 'Instagram parado');
+  assert.equal(
+    composeDiagnosticValue(['Sem Site', 'Sem GBP'], 'Sem telefone fixo'),
+    'Sem Site, Sem GBP, Sem telefone fixo'
+  );
+});
+
+test('buildMeetingReminderWhatsAppUrl encodes day, time, format, and meeting URL', () => {
+  const url = buildMeetingReminderWhatsAppUrl({
+    ...sampleLeads[0],
+    phone: '(11) 99999-1234',
+    nextFollowUp: '2026-11-30',
+    meetingTime: '14:00',
+    meetingFormat: 'Online / Meet',
+    meetingUrl: 'https://meet.google.com/abc-defg-hij',
+  });
+  assert.ok(url);
+  assert.match(url!, /^https:\/\/wa\.me\/5511999991234\?text=/);
+  const decoded = decodeURIComponent(url!.split('text=')[1]);
+  assert.match(decoded, /30\/11\/2026/);
+  assert.match(decoded, /14:00/);
+  assert.match(decoded, /Online \/ Meet/);
+  assert.match(decoded, /https:\/\/meet\.google\.com\/abc-defg-hij/);
+});
+
+test('getMeetingRadarSummary orders meetings chronologically and counts pending prototypes', () => {
+  const radarLeads: Lead[] = [
+    {
+      ...sampleLeads[0],
+      id: 'm-later',
+      companyName: 'Empresa Semana',
+      status: 'Reunião / Proposta',
+      nextFollowUp: '2026-11-18',
+      meetingTime: '10:00',
+      prototypeStatus: 'ready',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'm-today-late',
+      companyName: 'Empresa Tarde',
+      status: 'Reunião / Proposta',
+      nextFollowUp: '2026-11-13',
+      meetingTime: '16:00',
+      prototypeStatus: 'in_progress',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'm-today-early',
+      companyName: 'Empresa Manhã',
+      status: 'Agendados',
+      nextFollowUp: '2026-11-13',
+      meetingTime: '09:00',
+      prototypeStatus: 'pending',
+    },
+    {
+      ...sampleLeads[2],
+      id: 'm-won',
+      status: 'Fechado (Ganho)',
+      nextFollowUp: '2026-11-13',
+      meetingTime: '08:00',
+      prototypeStatus: 'pending',
+    },
+  ];
+
+  const summary = getMeetingRadarSummary(radarLeads, refDate);
+  assert.equal(summary.scheduledMeetings.length, 3);
+  assert.equal(summary.nextMeeting?.lead.id, 'm-today-early');
+  assert.equal(summary.pendingPrototypeCount, 2);
+  assert.deepEqual(
+    summary.pendingPrototypeLeads.map((l) => l.id),
+    ['m-today-early', 'm-today-late']
+  );
+  assert.equal(summary.agendaGroups[0].bucket, 'today');
+  assert.equal(summary.agendaGroups[0].items.length, 2);
+  assert.equal(summary.agendaGroups[1].bucket, 'week');
+});
+
+test('mergeRemoteLeads preserves local meeting/prototype fields when remote Sheet lacks meeting columns', () => {
+  const localWithMeeting: Lead = {
+    ...sampleLeads[0],
+    updatedAt: '2026-11-28T10:00:00.000Z',
+    meetingTime: '15:00',
+    meetingFormat: 'WhatsApp Vídeo',
+    meetingUrl: 'https://meet.google.com/bora',
+    prototypeStatus: 'ready',
+    prototypeUrl: 'https://preview.bora.dev/clinica',
+    prototypeChecklist: { auditedSiteGbp: true, adaptedToNiche: true, testedMobile: true },
+  };
+  const remoteLegacy: Lead = {
+    ...normalizeLeadFromRemote({ id: sampleLeads[0].id, companyName: sampleLeads[0].companyName, updatedAt: '2026-11-28T11:00:00.000Z' }, 'Cláudio'),
+  };
+
+  const merged = mergeRemoteLeads([localWithMeeting], [remoteLegacy], true, {
+    hasMeetingColumns: false,
+  });
+  assert.equal(merged[0].meetingTime, '15:00');
+  assert.equal(merged[0].meetingFormat, 'WhatsApp Vídeo');
+  assert.equal(merged[0].prototypeStatus, 'ready');
+  assert.equal(merged[0].prototypeUrl, 'https://preview.bora.dev/clinica');
+  assert.equal(merged[0].prototypeChecklist?.testedMobile, true);
+});
+
 
 
 
