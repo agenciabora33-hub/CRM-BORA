@@ -7,12 +7,15 @@ import {
   composeDiagnosticValue,
   computeDashboardMetrics,
   filterLeads,
+  formatCompactLeadSubline,
   formatCurrencyBRL,
   formatDateBR,
   generateCsvContent,
+  getCardPrimaryStatusBadge,
   getFollowUpAlerts,
   getFollowUpUrgency,
   getMeetingRadarSummary,
+  getOwnerInitial,
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
@@ -618,6 +621,54 @@ test('mergeRemoteLeads preserves local meeting/prototype fields when remote Shee
   assert.equal(merged[0].prototypeChecklist?.testedMobile, true);
 });
 
+test('getOwnerInitial, formatCompactLeadSubline, and getCardPrimaryStatusBadge render single primary card status', () => {
+  const refDate = new Date('2026-11-28T10:00:00');
 
+  assert.equal(getOwnerInitial('Cláudio'), 'C');
+  assert.equal(getOwnerInitial('  elis'), 'E');
+  assert.equal(getOwnerInitial(''), '?');
 
+  assert.equal(
+    formatCompactLeadSubline({ contactName: 'Lucas', niche: 'Advocacia' }),
+    'Lucas • Advocacia'
+  );
+  assert.equal(
+    formatCompactLeadSubline({ contactName: '', niche: 'Clínica' }),
+    'Clínica'
+  );
 
+  const meetingLead: Lead = {
+    ...sampleLeads[0],
+    status: 'Reunião / Proposta',
+    nextFollowUp: '2026-11-30',
+    meetingTime: '14:00',
+    prototypeStatus: 'pending',
+  };
+  const meetingBadge = getCardPrimaryStatusBadge(meetingLead, refDate);
+  assert.equal(meetingBadge?.kind, 'meeting');
+  assert.equal(meetingBadge?.label, '📅 30/11 às 14:00');
+  assert.equal(meetingBadge?.prototypeLabel, '🔴 Modelo Pendente');
+
+  const readyMeetingBadge = getCardPrimaryStatusBadge(
+    { ...meetingLead, prototypeStatus: 'ready' },
+    refDate
+  );
+  assert.equal(readyMeetingBadge?.prototypeLabel, '🟢 Modelo Pronto');
+
+  const overdueFollowUpLead: Lead = {
+    ...sampleLeads[0],
+    status: 'Interesse / Conversa',
+    nextFollowUp: '2026-11-26',
+    meetingTime: '',
+    meetingUrl: '',
+  };
+  const overdueBadge = getCardPrimaryStatusBadge(overdueFollowUpLead, refDate);
+  assert.equal(overdueBadge?.kind, 'overdue');
+  assert.equal(overdueBadge?.label, '⚠️ Atrasado 26/11');
+
+  const closedLead: Lead = {
+    ...meetingLead,
+    status: 'Fechado (Ganho)',
+  };
+  assert.equal(getCardPrimaryStatusBadge(closedLead, refDate), null);
+});

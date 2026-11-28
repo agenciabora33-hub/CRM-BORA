@@ -298,6 +298,65 @@ export function getMeetingRadarSummary(
   };
 }
 
+export interface CardPrimaryStatusBadge {
+  kind: 'meeting' | 'overdue' | 'today';
+  label: string;
+  prototypeTone?: PrototypeStatus;
+  prototypeLabel?: string;
+}
+
+const PROTOTYPE_CARD_LABELS: Record<PrototypeStatus, string> = {
+  pending: '🔴 Modelo Pendente',
+  in_progress: '🟡 Em Produção',
+  ready: '🟢 Modelo Pronto',
+};
+
+export function getOwnerInitial(owner: string): string {
+  const trimmed = (owner || '').trim();
+  if (!trimmed) return '?';
+  return trimmed.charAt(0).toUpperCase();
+}
+
+export function formatCompactLeadSubline(lead: Pick<Lead, 'contactName' | 'niche'>): string {
+  const decisor = (lead.contactName || '').trim();
+  const niche = (lead.niche || '').trim() || 'Outro';
+  return decisor ? `${decisor} • ${niche}` : niche;
+}
+
+export function getCardPrimaryStatusBadge(
+  lead: Lead,
+  referenceDate: Date = new Date()
+): CardPrimaryStatusBadge | null {
+  if (isScheduledMeetingLead(lead)) {
+    const shortDate = formatDateBR(lead.nextFollowUp).slice(0, 5);
+    const timeLabel = lead.meetingTime?.trim() ? ` às ${lead.meetingTime.trim()}` : '';
+    const prototypeTone: PrototypeStatus = lead.prototypeStatus || 'pending';
+    return {
+      kind: 'meeting',
+      label: `📅 ${shortDate}${timeLabel}`,
+      prototypeTone,
+      prototypeLabel: PROTOTYPE_CARD_LABELS[prototypeTone],
+    };
+  }
+
+  const urgency = getFollowUpUrgency(lead.nextFollowUp, lead.status, referenceDate);
+  if (urgency === 'overdue') {
+    const shortDate = formatDateBR(lead.nextFollowUp).slice(0, 5);
+    return {
+      kind: 'overdue',
+      label: `⚠️ Atrasado ${shortDate}`,
+    };
+  }
+  if (urgency === 'today') {
+    return {
+      kind: 'today',
+      label: '🕒 Retorno hoje',
+    };
+  }
+
+  return null;
+}
+
 export function normalizeExternalUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

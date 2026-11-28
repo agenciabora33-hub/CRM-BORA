@@ -201,7 +201,7 @@ export function Header({
 
         {/* Mobile compact second bar: View Switcher + Active User */}
         <div className="flex md:hidden items-center justify-between gap-1.5 py-1.5 border-t border-zinc-800">
-          <nav aria-label="Navegação mobile" className="flex items-center gap-0.5 bg-[#09090B] border border-zinc-800 p-0.5 rounded-md min-w-0">
+          <nav aria-label="Navegação mobile" className="flex-1 min-w-0 flex items-center gap-0.5 bg-[#09090B] border border-zinc-800 p-0.5 rounded-md overflow-x-auto">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeView === item.id;
@@ -210,7 +210,7 @@ export function Header({
                   key={item.id}
                   type="button"
                   onClick={() => onChangeView(item.id)}
-                  className={`flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded whitespace-nowrap ${
+                  className={`flex items-center gap-1 px-1.5 py-1 text-[11px] font-medium rounded whitespace-nowrap shrink-0 ${
                     isActive ? 'bg-[#18181B] text-white' : 'text-zinc-400'
                   }`}
                 >

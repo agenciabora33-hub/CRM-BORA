@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { AgendaView } from './components/AgendaView';
 import { DashboardView } from './components/DashboardView';
-import { FollowUpAlertBar } from './components/FollowUpAlertBar';
 import { Header } from './components/Header';
 import { KanbanBoard } from './components/KanbanBoard';
 import { LeadDetailDrawer } from './components/LeadDetailDrawer';
@@ -46,6 +45,7 @@ export default function App() {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [newModalStatus, setNewModalStatus] = useState<LeadStatus>('Para Prospectar');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [prototypeQueueOnly, setPrototypeQueueOnly] = useState(false);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
@@ -77,35 +77,34 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      <main className="flex-1 max-w-[1760px] w-full min-w-0 mx-auto px-3 sm:px-5 pt-28 md:pt-20 pb-6">
-        <MeetingRadarBar
-          leads={leads}
-          prototypeQueueActive={prototypeQueueOnly && activeView === 'kanban'}
-          onTogglePrototypeQueue={() => {
-            if (activeView !== 'kanban') {
-              setActiveView('kanban');
-              setPrototypeQueueOnly(true);
-            } else {
-              setPrototypeQueueOnly((prev) => !prev);
-            }
-          }}
-          onSelectLead={handleSelectLead}
-          onOpenAgenda={() => setActiveView('agenda')}
-        />
-
-        <FollowUpAlertBar leads={leads} onSelectLead={handleSelectLead} />
-
+      <main className="flex-1 max-w-[1760px] w-full min-w-0 mx-auto px-3 sm:px-5 pt-28 md:pt-[76px] pb-6">
         {activeView === 'kanban' && (
-          <KanbanBoard
-            leads={leads}
-            teamMembers={settings.teamMembers}
-            prototypeQueueOnly={prototypeQueueOnly}
-            onClearPrototypeQueue={() => setPrototypeQueueOnly(false)}
-            onSelectLead={handleSelectLead}
-            onIncrementCall={incrementCall}
-            onMoveStatus={moveLeadStatus}
-            onOpenNewProspect={handleOpenNewProspect}
-          />
+          <>
+            <MeetingRadarBar
+              leads={leads}
+              overdueFilterActive={overdueOnly}
+              prototypeQueueActive={prototypeQueueOnly}
+              onToggleOverdueFilter={() => setOverdueOnly((prev) => !prev)}
+              onTogglePrototypeQueue={() => setPrototypeQueueOnly((prev) => !prev)}
+              onSelectLead={handleSelectLead}
+              onOpenAgenda={() => setActiveView('agenda')}
+            />
+
+            <KanbanBoard
+              leads={leads}
+              teamMembers={settings.teamMembers}
+              overdueOnly={overdueOnly}
+              prototypeQueueOnly={prototypeQueueOnly}
+              onClearQuickFilters={() => {
+                setOverdueOnly(false);
+                setPrototypeQueueOnly(false);
+              }}
+              onSelectLead={handleSelectLead}
+              onIncrementCall={incrementCall}
+              onMoveStatus={moveLeadStatus}
+              onOpenNewProspect={handleOpenNewProspect}
+            />
+          </>
         )}
 
         {activeView === 'agenda' && (
