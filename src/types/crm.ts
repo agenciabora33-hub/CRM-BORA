@@ -56,6 +56,9 @@ export interface Lead {
   prototypeStatus?: PrototypeStatus;
   prototypeUrl?: string;
   prototypeChecklist?: PrototypeChecklist;
+  nextCallDate?: string;
+  nextCallTime?: string;
+  nextCallNote?: string;
 }
 
 export interface AgencySettings {

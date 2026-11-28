@@ -960,6 +960,32 @@ export function normalizePrototypeChecklist(raw: unknown): PrototypeChecklist {
   };
 }
 
+export interface CallReturnBadgeInfo {
+  isOverdue: boolean;
+  label: string;
+}
+
+export function getCallReturnBadge(
+  lead: Lead,
+  referenceDate: Date = new Date()
+): CallReturnBadgeInfo | null {
+  if (!lead.nextCallDate || isScheduledMeetingLead(lead) || lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+    return null;
+  }
+  const todayStr = getTodayIsoDate(referenceDate);
+  const dateStr = lead.nextCallDate.slice(0, 10);
+  const shortDate = formatDateBR(lead.nextCallDate).slice(0, 5);
+  const isOverdue = dateStr < todayStr;
+  const timePart = lead.nextCallTime?.trim() ? ` ${lead.nextCallTime.trim()}` : '';
+  const notePart = lead.nextCallNote?.trim() ? ` • ${lead.nextCallNote.trim()}` : '';
+  return {
+    isOverdue,
+    label: isOverdue
+      ? `⚠️ Retorno atrasado: ${shortDate}${timePart}`
+      : `📞 Retorno: ${shortDate}${timePart}${notePart}`,
+  };
+}
+
 export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOwner: string): Lead {
   const validStatus = normalizeLeadStatus(raw.status);
 
@@ -996,6 +1022,9 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     prototypeStatus: normalizePrototypeStatus(raw.prototypeStatus),
     prototypeUrl: String(raw.prototypeUrl || ''),
     prototypeChecklist: normalizePrototypeChecklist(raw.prototypeChecklist),
+    nextCallDate: raw.nextCallDate ? String(raw.nextCallDate).slice(0, 10) : '',
+    nextCallTime: raw.nextCallTime ? String(raw.nextCallTime).trim() : '',
+    nextCallNote: raw.nextCallNote ? String(raw.nextCallNote).trim() : '',
   };
 }
 

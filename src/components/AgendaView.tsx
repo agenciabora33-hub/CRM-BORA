@@ -15,7 +15,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { Lead, MeetingFormat, PrototypeStatus, ServiceLog } from '../types/crm';
+import { Lead, LeadStatus, MeetingFormat, PrototypeStatus, ServiceLog } from '../types/crm';
 import {
   AgendaQuickFilter,
   MEETING_TIME_SHORTCUTS,
@@ -106,6 +106,9 @@ export function AgendaView({
   const [rescheduleTime, setRescheduleTime] = useState<string>('');
 
   const [openMenuLeadId, setOpenMenuLeadId] = useState<string | null>(null);
+  const [cancellingLead, setCancellingLead] = useState<Lead | null>(null);
+  const [cancelAgendaReason, setCancelAgendaReason] = useState('Cliente desmarcou');
+  const [cancelAgendaTargetStatus, setCancelAgendaTargetStatus] = useState<LeadStatus>('Interesse / Conversa');
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -854,6 +857,99 @@ export function AgendaView({
               </section>
             );
           })}
+        </div>
+      )}
+
+      {cancellingLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#111114] p-5 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-red-400" />
+                <span>Cancelar Reunião — {cancellingLead.companyName}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCancellingLead(null)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  Motivo do Cancelamento
+                </label>
+                <select
+                  value={cancelAgendaReason}
+                  onChange={(e) => setCancelAgendaReason(e.target.value)}
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                >
+                  <option value="Cliente desmarcou">Cliente desmarcou</option>
+                  <option value="Sem interesse">Sem interesse</option>
+                  <option value="Erro de agendamento">Erro de agendamento</option>
+                  <option value="Outro motivo">Outro motivo</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  Mover Lead para a Etapa
+                </label>
+                <select
+                  value={cancelAgendaTargetStatus}
+                  onChange={(e) => setCancelAgendaTargetStatus(e.target.value as LeadStatus)}
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                >
+                  <option value="Interesse / Conversa">Interesse / Conversa</option>
+                  <option value="Perdido">Perdido</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setCancellingLead(null)}
+                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const logContent = `❌ Reunião cancelada (Motivo: ${cancelAgendaReason})`;
+                  const newLog: ServiceLog = {
+                    id: generateUuid(),
+                    timestamp: formatNowBR(),
+                    author: activeUser,
+                    contactType: 'Pessoal',
+                    targetStatus: cancelAgendaTargetStatus,
+                    content: logContent,
+                  };
+                  onUpdateLead(
+                    {
+                      ...cancellingLead,
+                      status: cancelAgendaTargetStatus,
+                      nextFollowUp: '',
+                      meetingTime: '',
+                      meetingFormat: 'Online / Meet',
+                      meetingUrl: '',
+                      prototypeStatus: 'pending',
+                      serviceLogs: [newLog, ...(cancellingLead.serviceLogs || [])],
+                    },
+                    'Reunião cancelada com sucesso!'
+                  );
+                  setCancellingLead(null);
+                }}
+                className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white shadow-md cursor-pointer"
+              >
+                Confirmar Cancelamento
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

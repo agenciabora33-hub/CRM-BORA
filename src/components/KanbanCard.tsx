@@ -4,6 +4,7 @@ import {
   buildWhatsAppUrl,
   formatCompactLeadSubline,
   formatCurrencyBRL,
+  getCallReturnBadge,
   getCardPrimaryStatusBadge,
   getOwnerInitial,
   normalizeDiagnosticDisplay,
@@ -23,6 +24,7 @@ export function KanbanCard({
   onDragStart,
 }: KanbanCardProps) {
   const primaryBadge = getCardPrimaryStatusBadge(lead);
+  const callReturnBadge = getCallReturnBadge(lead);
   const whatsappUrl = buildWhatsAppUrl(lead.phone);
   const ownerInitial = getOwnerInitial(lead.owner);
   const subline = formatCompactLeadSubline(lead);
@@ -61,7 +63,7 @@ export function KanbanCard({
         {subline}
       </p>
 
-      {/* Linha 3: Pílula Única Fina de Data + Status do Modelo */}
+      {/* Linha 3: Pílula Única Fina de Data + Status do Modelo ou Retorno de Ligação */}
       {primaryBadge && primaryBadge.kind === 'overdue' && (
         <div className="w-full py-1 px-2 rounded-md text-xs font-medium flex items-center justify-between gap-2 bg-red-950/60 border border-red-500/40 text-red-300 min-w-0">
           <span className="truncate font-mono tabular-nums">{primaryBadge.label}</span>
@@ -82,6 +84,16 @@ export function KanbanCard({
       {primaryBadge && primaryBadge.kind === 'today' && (
         <div className="w-full py-1 px-2 rounded-md text-xs font-medium flex items-center justify-between gap-2 bg-amber-950/50 border border-amber-500/30 text-amber-200 min-w-0">
           <span className="truncate">{primaryBadge.label}</span>
+        </div>
+      )}
+
+      {!primaryBadge && callReturnBadge && (
+        <div className={`w-full py-1 px-2 rounded-md text-xs font-medium flex items-center justify-between gap-2 border min-w-0 ${
+          callReturnBadge.isOverdue
+            ? 'bg-red-950/50 border-red-500/40 text-red-300'
+            : 'bg-sky-950/40 border-sky-500/30 text-sky-200'
+        }`}>
+          <span className="truncate font-mono tabular-nums">{callReturnBadge.label}</span>
         </div>
       )}
 

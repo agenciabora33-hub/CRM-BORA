@@ -268,6 +268,39 @@ export function LeadDetailDrawer({
     }
   };
 
+  const [isCancellingMeeting, setIsCancellingMeeting] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Cliente desmarcou');
+  const [cancelTargetStatus, setCancelTargetStatus] = useState<LeadStatus>('Interesse / Conversa');
+
+  const handleConfirmCancelMeeting = () => {
+    const reasonText = cancelReason.trim() || 'Cliente desmarcou';
+    const logContent = `❌ Reunião cancelada (Motivo: ${reasonText})`;
+    const newLog: ServiceLog = {
+      id: generateUuid(),
+      timestamp: formatCurrentTimestampBR(),
+      author: activeUser || draft.owner,
+      contactType: 'Pessoal',
+      targetStatus: cancelTargetStatus,
+      content: logContent,
+    };
+    const nextDraft: Lead = {
+      ...draft,
+      status: cancelTargetStatus,
+      nextFollowUp: '',
+      meetingTime: '',
+      meetingFormat: 'Online / Meet',
+      meetingUrl: '',
+      prototypeStatus: 'pending',
+      serviceLogs: [newLog, ...(Array.isArray(draft.serviceLogs) ? draft.serviceLogs : [])],
+    };
+    setIsCancellingMeeting(false);
+    isNotesDirtyRef.current = false;
+    isStatusDirtyRef.current = false;
+    isDetailsDirtyRef.current = false;
+    setDraft(nextDraft);
+    onSave(nextDraft, 'Reunião cancelada com sucesso!');
+  };
+
   const handleOpenContactForm = (type: ContactType) => {
     if (activeContactType === type) {
       setActiveContactType(null);
@@ -809,6 +842,111 @@ export function LeadDetailDrawer({
                 </div>
               )}
 
+              {/* Próximo Retorno (Ligação / WhatsApp) Card */}
+              <div className="rounded-xl border border-blue-500/30 bg-[#09090B] p-3.5 flex flex-col gap-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Phone className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                    <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider truncate">
+                      📞 Próximo Retorno (Ligação / WhatsApp)
+                    </span>
+                  </div>
+                  {draft.nextCallDate && (
+                    <button
+                      type="button"
+                      onClick={() => updateDraftFields({ nextCallDate: '', nextCallTime: '', nextCallNote: '' })}
+                      className="text-[11px] text-zinc-400 hover:text-red-400 underline cursor-pointer whitespace-nowrap"
+                    >
+                      Concluir / Limpar
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="next-call-date" className={labelClass}>
+                      Data do Retorno
+                    </label>
+                    <input
+                      id="next-call-date"
+                      type="date"
+                      value={draft.nextCallDate || ''}
+                      onChange={(e) => updateDraftFields({ nextCallDate: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="next-call-time" className={labelClass}>
+                      Horário / Turno
+                    </label>
+                    <input
+                      id="next-call-time"
+                      type="time"
+                      value={draft.nextCallTime || ''}
+                      onChange={(e) => updateDraftFields({ nextCallTime: e.target.value })}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { label: 'Amanhã', days: 1 },
+                    { label: '+2 dias', days: 2 },
+                    { label: '+5 dias', days: 5 },
+                    { label: 'Próx. Semana', days: 7 },
+                  ].map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => {
+                        const target = new Date();
+                        target.setDate(target.getDate() + s.days);
+                        updateDraftFields({ nextCallDate: getTodayIsoDate(target) });
+                      }}
+                      className="px-2 py-0.5 rounded border border-zinc-800 bg-[#141418] hover:border-blue-500/50 text-[11px] text-zinc-300 cursor-pointer"
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { label: 'Manhã (09h)', time: '09:00' },
+                    { label: 'Tarde (14h)', time: '14:00' },
+                    { label: 'Fim do dia (17h)', time: '17:00' },
+                  ].map((p) => (
+                    <button
+                      key={p.time}
+                      type="button"
+                      onClick={() => updateDraftFields({ nextCallTime: p.time })}
+                      className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer ${
+                        draft.nextCallTime === p.time
+                          ? 'bg-blue-600 border-blue-500 text-white'
+                          : 'border-zinc-800 bg-[#141418] text-zinc-300 hover:border-zinc-700'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <label htmlFor="next-call-note" className={labelClass}>
+                    Motivo / Lembrete Curto
+                  </label>
+                  <input
+                    id="next-call-note"
+                    type="text"
+                    value={draft.nextCallNote || ''}
+                    onChange={(e) => updateDraftFields({ nextCallNote: e.target.value })}
+                    placeholder="Ex: Decisor estava em obra, retornar"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
               {/* Service Logs History */}
               <div className="flex-1 rounded-xl border border-zinc-800 bg-[#09090B] p-3.5 flex flex-col gap-2.5 min-h-[180px] overflow-hidden">
                 <div className="flex items-center justify-between gap-2 shrink-0">
@@ -1110,7 +1248,7 @@ export function LeadDetailDrawer({
                     </div>
 
                     {/* Botão Enviar Lembrete WhatsApp */}
-                    <div>
+                    <div className="flex flex-col gap-2">
                       {reminderWhatsappUrl ? (
                         <a
                           href={reminderWhatsappUrl}
@@ -1131,6 +1269,17 @@ export function LeadDetailDrawer({
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           <span>Enviar Lembrete WhatsApp (sem telefone)</span>
+                        </button>
+                      )}
+
+                      {draft.nextFollowUp && (
+                        <button
+                          type="button"
+                          onClick={() => setIsCancellingMeeting(true)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/10 hover:bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors cursor-pointer"
+                        >
+                          <XCircle className="h-3.5 w-3.5 text-red-400" />
+                          <span>Cancelar Reunião</span>
                         </button>
                       )}
                     </div>
@@ -1621,6 +1770,75 @@ export function LeadDetailDrawer({
           </div>
         </form>
       </div>
+
+      {isCancellingMeeting && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#111114] p-5 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-red-400" />
+                <span>Cancelar Reunião — {draft.companyName}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCancellingMeeting(false)}
+                className="text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  Motivo do Cancelamento
+                </label>
+                <select
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="Cliente desmarcou">Cliente desmarcou</option>
+                  <option value="Sem interesse">Sem interesse</option>
+                  <option value="Erro de agendamento">Erro de agendamento</option>
+                  <option value="Outro motivo">Outro motivo</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                  Mover Lead para a Etapa
+                </label>
+                <select
+                  value={cancelTargetStatus}
+                  onChange={(e) => setCancelTargetStatus(e.target.value as LeadStatus)}
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="Interesse / Conversa">Interesse / Conversa</option>
+                  <option value="Perdido">Perdido</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setIsCancellingMeeting(false)}
+                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancelMeeting}
+                className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white shadow-md cursor-pointer"
+              >
+                Confirmar Cancelamento
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
