@@ -25,6 +25,7 @@ import {
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
+  normalizeDiagnosticDisplay,
   normalizeExternalUrl,
   normalizeLeadFromRemote,
   parseDiagnosticValue,
@@ -652,14 +653,21 @@ test('getOwnerInitial, formatCompactLeadSubline, and getCardPrimaryStatusBadge r
   };
   const meetingBadge = getCardPrimaryStatusBadge(meetingLead, refDate);
   assert.equal(meetingBadge?.kind, 'meeting');
-  assert.equal(meetingBadge?.label, '📅 30/11 às 14:00');
-  assert.equal(meetingBadge?.prototypeLabel, '🔴 Modelo Pendente');
+  assert.equal(meetingBadge?.label, '📅 30/11 14:00');
+  assert.equal(meetingBadge?.prototypeLabel, '🔴 Pendente');
 
   const readyMeetingBadge = getCardPrimaryStatusBadge(
     { ...meetingLead, prototypeStatus: 'ready' },
     refDate
   );
-  assert.equal(readyMeetingBadge?.prototypeLabel, '🟢 Modelo Pronto');
+  assert.equal(readyMeetingBadge?.prototypeLabel, '🟢 Pronto');
+
+  const overdueMeetingBadge = getCardPrimaryStatusBadge(
+    { ...meetingLead, nextFollowUp: '2026-11-26', prototypeStatus: 'pending' },
+    refDate
+  );
+  assert.equal(overdueMeetingBadge?.kind, 'overdue');
+  assert.equal(overdueMeetingBadge?.label, '⚠️ 26/11 • Pendente');
 
   const overdueFollowUpLead: Lead = {
     ...sampleLeads[0],
@@ -670,13 +678,18 @@ test('getOwnerInitial, formatCompactLeadSubline, and getCardPrimaryStatusBadge r
   };
   const overdueBadge = getCardPrimaryStatusBadge(overdueFollowUpLead, refDate);
   assert.equal(overdueBadge?.kind, 'overdue');
-  assert.equal(overdueBadge?.label, '⚠️ Atrasado 26/11');
+  assert.equal(overdueBadge?.label, '⚠️ 26/11 • Atrasado');
 
   const closedLead: Lead = {
     ...meetingLead,
     status: 'Fechado (Ganho)',
   };
   assert.equal(getCardPrimaryStatusBadge(closedLead, refDate), null);
+
+  assert.equal(normalizeDiagnosticDisplay('SITE, GBP INCOMPLETO'), 'Site, GBP incompleto');
+  assert.equal(normalizeDiagnosticDisplay('SEM SITE, NÃO APARECE NO GOOGLE'), 'Sem site, não aparece no Google');
+  assert.equal(normalizeDiagnosticDisplay('Sem Site, GBP Desatualizado'), 'Sem Site, GBP Desatualizado');
+  assert.equal(normalizeDiagnosticDisplay('@clinicavida'), '@clinicavida');
 });
 
 test('smart agenda grouping, quick filters, day badge formatting, and prototype cycling work cleanly', () => {

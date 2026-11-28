@@ -475,10 +475,49 @@ export interface CardPrimaryStatusBadge {
 }
 
 const PROTOTYPE_CARD_LABELS: Record<PrototypeStatus, string> = {
-  pending: '🔴 Modelo Pendente',
-  in_progress: '🟡 Em Produção',
-  ready: '🟢 Modelo Pronto',
+  pending: '🔴 Pendente',
+  in_progress: '🟡 Produção',
+  ready: '🟢 Pronto',
 };
+
+const PROTOTYPE_OVERDUE_LABELS: Record<PrototypeStatus, string> = {
+  pending: 'Pendente',
+  in_progress: 'Produção',
+  ready: 'Pronto',
+};
+
+const DIAGNOSTIC_ACRONYM_MAP: Record<string, string> = {
+  gbp: 'GBP',
+  seo: 'SEO',
+  url: 'URL',
+  crm: 'CRM',
+  whatsapp: 'WhatsApp',
+  google: 'Google',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  tiktok: 'TikTok',
+};
+
+export function normalizeDiagnosticDisplay(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+
+  const hasLetters = /\p{L}/u.test(trimmed);
+  const isAllUpper = hasLetters && trimmed === trimmed.toUpperCase();
+  if (!isAllUpper) {
+    return trimmed;
+  }
+
+  const lowered = trimmed.toLocaleLowerCase('pt-BR');
+  const restoredTerms = lowered.replace(/\b([a-zà-ü]+)\b/gi, (word) => {
+    return DIAGNOSTIC_ACRONYM_MAP[word.toLowerCase()] ?? word;
+  });
+
+  return restoredTerms.replace(
+    /^([^a-zA-ZÀ-ÿ]*)([a-zA-ZÀ-ÿ])/,
+    (_, prefix: string, firstChar: string) => `${prefix}${firstChar.toLocaleUpperCase('pt-BR')}`
+  );
+}
 
 export function getOwnerInitial(owner: string): string {
   const trimmed = (owner || '').trim();
@@ -496,10 +535,26 @@ export function getCardPrimaryStatusBadge(
   lead: Lead,
   referenceDate: Date = new Date()
 ): CardPrimaryStatusBadge | null {
+  if (lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+    return null;
+  }
+
   if (isScheduledMeetingLead(lead)) {
+    const todayStr = getTodayIsoDate(referenceDate);
+    const dateStr = lead.nextFollowUp.slice(0, 10);
     const shortDate = formatDateBR(lead.nextFollowUp).slice(0, 5);
-    const timeLabel = lead.meetingTime?.trim() ? ` às ${lead.meetingTime.trim()}` : '';
     const prototypeTone: PrototypeStatus = lead.prototypeStatus || 'pending';
+
+    if (dateStr < todayStr) {
+      return {
+        kind: 'overdue',
+        label: `⚠️ ${shortDate} • ${PROTOTYPE_OVERDUE_LABELS[prototypeTone]}`,
+        prototypeTone,
+        prototypeLabel: PROTOTYPE_CARD_LABELS[prototypeTone],
+      };
+    }
+
+    const timeLabel = lead.meetingTime?.trim() ? ` ${lead.meetingTime.trim()}` : '';
     return {
       kind: 'meeting',
       label: `📅 ${shortDate}${timeLabel}`,
@@ -513,13 +568,13 @@ export function getCardPrimaryStatusBadge(
     const shortDate = formatDateBR(lead.nextFollowUp).slice(0, 5);
     return {
       kind: 'overdue',
-      label: `⚠️ Atrasado ${shortDate}`,
+      label: `⚠️ ${shortDate} • Atrasado`,
     };
   }
   if (urgency === 'today') {
     return {
       kind: 'today',
-      label: '🕒 Retorno hoje',
+      label: '📅 Hoje • Retorno',
     };
   }
 

@@ -61,7 +61,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col overflow-x-hidden">
+    <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col overflow-x-hidden">
       <Header
         activeView={activeView}
         onChangeView={setActiveView}
