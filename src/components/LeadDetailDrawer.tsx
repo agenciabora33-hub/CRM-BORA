@@ -177,7 +177,7 @@ function hydrateDraftDefaults(source: Lead | null | undefined): Lead {
 
 export function LeadDetailDrawer(props: LeadDetailDrawerProps) {
   return (
-    <ModalErrorBoundary onClose={props.onClose}>
+    <ModalErrorBoundary key={props.lead?.id ?? 'closed'} onClose={props.onClose}>
       <LeadDetailDrawerContent {...props} />
     </ModalErrorBoundary>
   );
@@ -210,6 +210,9 @@ function LeadDetailDrawerContent({
   const [copiedField, setCopiedField] = useState<'meeting' | 'prototype' | null>(null);
   const [highlightSchedule, setHighlightSchedule] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [isCancellingMeeting, setIsCancellingMeeting] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Cliente desmarcou');
+  const [cancelTargetStatus, setCancelTargetStatus] = useState<LeadStatus>('Interesse / Conversa');
 
   const lastLeadIdRef = useRef<string | null>(null);
   const isNotesDirtyRef = useRef(false);
@@ -224,6 +227,7 @@ function LeadDetailDrawerContent({
       isStatusDirtyRef.current = false;
       isDetailsDirtyRef.current = false;
       setDraft(null);
+      setIsCancellingMeeting(false);
       return;
     }
 
@@ -245,6 +249,9 @@ function LeadDetailDrawerContent({
       setConfirmingDelete(false);
       setCopiedField(null);
       setHighlightSchedule(false);
+      setIsCancellingMeeting(false);
+      setCancelReason('Cliente desmarcou');
+      setCancelTargetStatus('Interesse / Conversa');
       return;
     }
 
@@ -314,10 +321,6 @@ function LeadDetailDrawerContent({
       // ignore clipboard errors in restricted contexts
     }
   };
-
-  const [isCancellingMeeting, setIsCancellingMeeting] = useState(false);
-  const [cancelReason, setCancelReason] = useState('Cliente desmarcou');
-  const [cancelTargetStatus, setCancelTargetStatus] = useState<LeadStatus>('Interesse / Conversa');
 
   const handleConfirmCancelMeeting = () => {
     const reasonText = cancelReason.trim() || 'Cliente desmarcou';
