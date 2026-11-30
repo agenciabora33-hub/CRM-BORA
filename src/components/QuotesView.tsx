@@ -29,6 +29,7 @@ import {
 } from '../types/crm';
 import { formatCurrencyBRL, formatDateBR, generateUuid } from '../utils/crmLogic';
 import {
+  BORA_PARTNERS,
   BORA_SERVICE_CATALOG,
   buildQuoteFilename,
   buildQuoteWhatsAppUrl,
@@ -39,6 +40,7 @@ import {
   formatValidityLabel,
   instantiateCatalogItems,
   QUOTE_STATUSES,
+  resolvePartnerContact,
 } from '../utils/quoteLogic';
 import { exportProposalPdf } from '../utils/quotePdf';
 import { ProposalDocument } from './ProposalDocument';
@@ -47,6 +49,8 @@ interface QuotesViewProps {
   leads: Lead[];
   quotes: QuoteProposal[];
   activeUser: string;
+  logoUrl: string;
+  companyName: string;
   initialLeadForQuote: Lead | null;
   onConsumeInitialLead: () => void;
   onSaveQuote: (quote: QuoteProposal) => QuoteProposal;
@@ -68,6 +72,8 @@ export function QuotesView({
   leads,
   quotes,
   activeUser,
+  logoUrl,
+  companyName,
   initialLeadForQuote,
   onConsumeInitialLead,
   onSaveQuote,
@@ -96,9 +102,16 @@ export function QuotesView({
   const [isLeadPickerOpen, setIsLeadPickerOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [previewScale, setPreviewScale] = useState(0.85);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
   const pdfCaptureRef = useRef<HTMLDivElement | null>(null);
+
+  const resolvedLogoUrl = (logoUrl || '').trim() || '/logo.jpg';
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [resolvedLogoUrl]);
 
   useEffect(() => {
     if (!initialLeadForQuote) return;
@@ -291,6 +304,22 @@ export function QuotesView({
     }
   };
 
+  const handleCopyDirectLink = async () => {
+    const shareUrl = `${window.location.origin}/?view=quotes`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        onNotify('Link direto do módulo de Orçamentos copiado!', 'success');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    onNotify(`Acesse pelo link: ${shareUrl}`, 'info');
+  };
+
+  const activePartner = resolvePartnerContact(draft.author);
+
   const inputClass =
     'w-full rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
   const labelClass = 'block text-[11px] font-medium text-zinc-300 mb-1';
@@ -300,8 +329,18 @@ export function QuotesView({
       {/* Top Action Toolbar */}
       <div className="rounded-xl border border-zinc-800 bg-[#111114] px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="h-9 w-9 rounded-lg bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0">
-            <FileText className="h-4 w-4 text-[#F97316]" />
+          <div className="h-9 px-2 py-1 rounded-lg bg-black border border-zinc-800 flex items-center justify-center shrink-0">
+            {!logoFailed ? (
+              <img
+                src={resolvedLogoUrl}
+                alt={`Logo ${companyName || 'Bora Digital Strategy'}`}
+                referrerPolicy="no-referrer"
+                onError={() => setLogoFailed(true)}
+                className="h-6 w-auto max-w-[96px] object-contain"
+              />
+            ) : (
+              <FileText className="h-4 w-4 text-[#F97316]" />
+            )}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -331,7 +370,7 @@ export function QuotesView({
               </select>
             </div>
             <p className="text-[11px] text-zinc-400 truncate mt-0.5">
-              Bora Digital Strategy · Editor ao vivo + Exportação A4 + Registro automático no CRM
+              {companyName || 'Bora Digital Strategy'} · Editor ao vivo + Exportação A4 + Registro automático no CRM
             </p>
           </div>
         </div>
@@ -366,6 +405,18 @@ export function QuotesView({
           >
             <Save className="h-3.5 w-3.5 text-zinc-400" />
             <span>Salvar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              void handleCopyDirectLink();
+            }}
+            title="Copiar link direto para o módulo de Orçamentos"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Link2 className="h-3.5 w-3.5 text-zinc-400" />
+            <span>Copiar Link</span>
           </button>
 
           {whatsappUrl ? (
@@ -750,6 +801,25 @@ export function QuotesView({
                   onChange={(e) => updateDraft({ issueDate: e.target.value })}
                   className={inputClass}
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="quote-author-partner" className={labelClass}>
+                  Sócio Responsável na Proposta
+                </label>
+                <select
+                  id="quote-author-partner"
+                  value={activePartner.displayName}
+                  onChange={(e) => updateDraft({ author: e.target.value })}
+                  className={`${inputClass} cursor-pointer`}
+                >
+                  <option value={BORA_PARTNERS.claudio.displayName}>
+                    {BORA_PARTNERS.claudio.displayName} — {BORA_PARTNERS.claudio.phoneDisplay}
+                  </option>
+                  <option value={BORA_PARTNERS.elizandra.displayName}>
+                    {BORA_PARTNERS.elizandra.displayName} — {BORA_PARTNERS.elizandra.phoneDisplay}
+                  </option>
+                </select>
               </div>
 
               <div className="sm:col-span-2">
@@ -1297,7 +1367,11 @@ export function QuotesView({
                   overflow: 'hidden',
                 }}
               >
-                <ProposalDocument quote={draft} />
+                <ProposalDocument
+                  quote={draft}
+                  logoUrl={resolvedLogoUrl}
+                  companyName={companyName}
+                />
               </div>
             </div>
           </div>
@@ -1317,7 +1391,11 @@ export function QuotesView({
         }}
       >
         <div ref={pdfCaptureRef} style={{ width: '794px' }}>
-          <ProposalDocument quote={draft} />
+          <ProposalDocument
+            quote={draft}
+            logoUrl={resolvedLogoUrl}
+            companyName={companyName}
+          />
         </div>
       </div>
     </section>

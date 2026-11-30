@@ -15,11 +15,42 @@ import {
   normalizeDiagnosticDisplay,
 } from './crmLogic';
 
+export interface BoraPartnerContact {
+  id: 'claudio' | 'elizandra';
+  displayName: string;
+  phoneDisplay: string;
+  whatsappDigits: string;
+}
+
+export const BORA_PARTNERS: Record<'claudio' | 'elizandra', BoraPartnerContact> = {
+  claudio: {
+    id: 'claudio',
+    displayName: 'Cláudio',
+    phoneDisplay: '(54) 98116-4282',
+    whatsappDigits: '5554981164282',
+  },
+  elizandra: {
+    id: 'elizandra',
+    displayName: 'Elizandra',
+    phoneDisplay: '(54) 99183-9276',
+    whatsappDigits: '5554991839276',
+  },
+};
+
+export function resolvePartnerContact(author?: string): BoraPartnerContact {
+  const normalized = (author || '').trim().toLowerCase();
+  if (normalized.includes('elis') || normalized.includes('elizandra')) {
+    return BORA_PARTNERS.elizandra;
+  }
+  return BORA_PARTNERS.claudio;
+}
+
 export const BORA_BRAND_INFO = {
   name: 'Bora Digital Strategy',
   tagline: 'Presença Digital, SEO Local & Tráfego Pago',
   cityState: 'Caxias do Sul • RS',
-  phoneDisplay: '(54) 99610-3774',
+  claudioPhone: BORA_PARTNERS.claudio.phoneDisplay,
+  elizandraPhone: BORA_PARTNERS.elizandra.phoneDisplay,
   email: 'contato@boradigital.com.br',
   website: 'boradigital.com.br',
   certifications: [
@@ -559,11 +590,16 @@ export function buildQuoteWhatsAppUrl(
     lines.push('');
   }
 
+  const partner = resolvePartnerContact(quote.author);
+
   lines.push(`*Prazo estimado:* ${quote.deliveryDeadline}`);
   lines.push(`*Condição Setup:* ${quote.paymentSetupTerms}`);
   lines.push(`*Validade da proposta:* ${validity}`);
   lines.push('');
-  lines.push('Acabei de gerar o PDF completo com todo o escopo detalhado e estou enviando logo abaixo. Qualquer dúvida, fico à disposição!');
+  lines.push(
+    `Acabei de gerar o PDF completo com todo o escopo detalhado e estou enviando logo abaixo. Qualquer dúvida, fico à disposição!`
+  );
+  lines.push(`*${partner.displayName}* · Bora Digital Strategy (${partner.phoneDisplay})`);
 
   return `https://wa.me/${normalized}?text=${encodeURIComponent(lines.join('\n'))}`;
 }

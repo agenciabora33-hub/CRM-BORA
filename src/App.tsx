@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AgendaView } from './components/AgendaView';
 import { DashboardView } from './components/DashboardView';
 import { Header } from './components/Header';
@@ -19,6 +19,22 @@ import {
   calculateQuoteTotals,
   shouldAutoAdvanceLeadToProposal,
 } from './utils/quoteLogic';
+
+function resolveInitialViewFromUrl(): AppView {
+  if (typeof window === 'undefined') return 'kanban';
+  const params = new URLSearchParams(window.location.search);
+  const rawView = (params.get('view') || window.location.hash.replace(/^#\/?/, '') || '')
+    .trim()
+    .toLowerCase();
+
+  if (rawView === 'quotes' || rawView === 'orcamentos' || rawView === 'orçamentos' || rawView === 'propostas') {
+    return 'quotes';
+  }
+  if (rawView === 'agenda') return 'agenda';
+  if (rawView === 'dashboard') return 'dashboard';
+  if (rawView === 'table' || rawView === 'tabela') return 'table';
+  return 'kanban';
+}
 
 export default function App() {
   const {
@@ -49,7 +65,7 @@ export default function App() {
 
   const { quotes, upsertQuote, updateQuoteStatus, deleteQuote } = useQuotesStore();
 
-  const [activeView, setActiveView] = useState<AppView>('kanban');
+  const [activeView, setActiveView] = useState<AppView>(resolveInitialViewFromUrl);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [quoteTargetLead, setQuoteTargetLead] = useState<Lead | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -59,6 +75,17 @@ export default function App() {
   const [prototypeQueueOnly, setPrototypeQueueOnly] = useState(false);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (activeView === 'kanban') {
+      url.searchParams.delete('view');
+    } else {
+      url.searchParams.set('view', activeView);
+    }
+    window.history.replaceState(null, '', url.toString());
+  }, [activeView]);
 
   const handleOpenNewProspect = (initialStatus: LeadStatus = 'Para Prospectar') => {
     setNewModalStatus(initialStatus);
@@ -181,6 +208,8 @@ export default function App() {
             leads={leads}
             quotes={quotes}
             activeUser={settings.activeUser}
+            logoUrl={settings.logoUrl}
+            companyName={settings.companyName}
             initialLeadForQuote={quoteTargetLead}
             onConsumeInitialLead={handleConsumeInitialLead}
             onSaveQuote={upsertQuote}
@@ -251,7 +280,7 @@ export default function App() {
       />
 
       <PartnerSelectModal
-        isOpen={!partnerConfirmed}
+        isOpen={!partnerConfirmed && activeView !== 'quotes'}
         companyName={settings.companyName}
         logoUrl={settings.logoUrl}
         teamMembers={settings.teamMembers}

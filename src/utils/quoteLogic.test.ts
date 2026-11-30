@@ -12,11 +12,26 @@ import {
   formatValidityLabel,
   generateQuoteCode,
   instantiateCatalogItems,
+  resolvePartnerContact,
   shouldAutoAdvanceLeadToProposal,
 } from './quoteLogic';
 
 test('BORA_SERVICE_CATALOG includes all 10 official Bora services and combos', () => {
   assert.equal(BORA_SERVICE_CATALOG.length, 10);
+});
+
+test('resolvePartnerContact returns exact phones for Cláudio and Elizandra', () => {
+  const claudio = resolvePartnerContact('Cláudio');
+  assert.equal(claudio.displayName, 'Cláudio');
+  assert.equal(claudio.phoneDisplay, '(54) 98116-4282');
+
+  const elis = resolvePartnerContact('Elis');
+  assert.equal(elis.displayName, 'Elizandra');
+  assert.equal(elis.phoneDisplay, '(54) 99183-9276');
+
+  const elizandra = resolvePartnerContact('Elizandra');
+  assert.equal(elizandra.displayName, 'Elizandra');
+  assert.equal(elizandra.phoneDisplay, '(54) 99183-9276');
 });
 
 test('generateQuoteCode produces sequential BDS-AAAAMMDD-XX codes for the same date', () => {
@@ -99,8 +114,8 @@ test('buildQuoteFilename sanitizes accents and spaces cleanly', () => {
   assert.equal(buildQuoteFilename(''), 'Proposta-Bora-Digital-Cliente.pdf');
 });
 
-test('buildQuoteWhatsAppUrl formats executive summary and phone normalization', () => {
-  const quote = createBlankQuote([], 'Cláudio', new Date(2026, 4, 10));
+test('buildQuoteWhatsAppUrl formats executive summary, phone normalization, and partner signature', () => {
+  const quote = createBlankQuote([], 'Elis', new Date(2026, 4, 10));
   quote.clientCompany = 'Odonto Prime';
   quote.clientContact = 'Dr. Lucas';
   quote.clientPhone = '(54) 99123-4567';
@@ -115,6 +130,8 @@ test('buildQuoteWhatsAppUrl formats executive summary and phone normalization', 
   assert.match(decoded, /BDS-20260510-01/);
   assert.match(decoded, /Total Setup/);
   assert.match(decoded, /Total Mensal/);
+  assert.match(decoded, /Elizandra/);
+  assert.match(decoded, /\(54\) 99183-9276/);
 });
 
 test('buildQuoteServiceLog and shouldAutoAdvanceLeadToProposal work as expected', () => {
@@ -140,3 +157,4 @@ test('formatValidityLabel calculates preset expiration dates in pt-BR format', (
   assert.equal(formatValidityLabel('2026-05-10', '15', ''), '15 dias (até 25/05/2026)');
   assert.equal(formatValidityLabel('2026-05-10', 'custom', 'Válida até sexta-feira'), 'Válida até sexta-feira');
 });
+

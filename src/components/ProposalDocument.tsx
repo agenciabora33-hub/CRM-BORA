@@ -1,13 +1,17 @@
+import { useEffect, useState } from 'react';
 import { QuoteItem, QuoteProposal } from '../types/crm';
 import { formatCurrencyBRL, formatDateBR } from '../utils/crmLogic';
 import {
   BORA_BRAND_INFO,
   calculateQuoteTotals,
   formatValidityLabel,
+  resolvePartnerContact,
 } from '../utils/quoteLogic';
 
 interface ProposalDocumentProps {
   quote: QuoteProposal;
+  logoUrl?: string;
+  companyName?: string;
 }
 
 const COLORS = {
@@ -303,8 +307,16 @@ function renderScopeSection(
   );
 }
 
-export function ProposalDocument({ quote }: ProposalDocumentProps) {
+export function ProposalDocument({ quote, logoUrl }: ProposalDocumentProps) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  const resolvedLogoUrl = (logoUrl || '').trim() || '/logo.jpg';
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [resolvedLogoUrl]);
+
   const totals = calculateQuoteTotals(quote.items, quote.setupDiscount, quote.monthlyDiscount);
+  const partner = resolvePartnerContact(quote.author);
   const resolvedValidity =
     quote.validityPreset === 'custom'
       ? quote.validityText
@@ -343,20 +355,50 @@ export function ProposalDocument({ quote }: ProposalDocumentProps) {
             }}
           >
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                <div
-                  style={{
-                    backgroundColor: COLORS.white,
-                    color: COLORS.navy,
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontWeight: 800,
-                    fontSize: '15px',
-                    letterSpacing: '-0.02em',
-                  }}
-                >
-                  bora<span style={{ color: COLORS.blue }}>&gt;&gt;</span>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                {!logoFailed ? (
+                  <div
+                    style={{
+                      backgroundColor: '#000000',
+                      border: '1px solid #334155',
+                      borderRadius: '8px',
+                      padding: '5px 10px',
+                      height: '44px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <img
+                      src={resolvedLogoUrl}
+                      alt="Logo Bora Digital Strategy"
+                      referrerPolicy="no-referrer"
+                      onError={() => setLogoFailed(true)}
+                      style={{
+                        height: '32px',
+                        width: 'auto',
+                        maxWidth: '140px',
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      backgroundColor: COLORS.white,
+                      color: COLORS.navy,
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      fontWeight: 800,
+                      fontSize: '15px',
+                      letterSpacing: '-0.02em',
+                    }}
+                  >
+                    bora<span style={{ color: COLORS.blue }}>&gt;&gt;</span>
+                  </div>
+                )}
                 <div>
                   <div style={{ fontSize: '14px', fontWeight: 800, letterSpacing: '-0.01em' }}>
                     {BORA_BRAND_INFO.name}
@@ -862,8 +904,10 @@ export function ProposalDocument({ quote }: ProposalDocumentProps) {
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '8px',
             fontSize: '10px',
             color: COLORS.slate600,
             borderTop: `1px solid ${COLORS.border}`,
@@ -871,10 +915,14 @@ export function ProposalDocument({ quote }: ProposalDocumentProps) {
           }}
         >
           <span>
-            <strong>{BORA_BRAND_INFO.name}</strong> · {BORA_BRAND_INFO.cityState} · Responsável Comercial: {quote.author || 'Cláudio'}
+            <strong>{BORA_BRAND_INFO.name}</strong> · {BORA_BRAND_INFO.cityState} · Responsável:{' '}
+            <strong>
+              {partner.displayName} ({partner.phoneDisplay})
+            </strong>
           </span>
           <span>
-            WhatsApp {BORA_BRAND_INFO.phoneDisplay} · {BORA_BRAND_INFO.email} · {BORA_BRAND_INFO.website}
+            Cláudio: {BORA_BRAND_INFO.claudioPhone} · Elizandra: {BORA_BRAND_INFO.elizandraPhone} ·{' '}
+            {BORA_BRAND_INFO.email}
           </span>
         </div>
       </div>
