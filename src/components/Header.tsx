@@ -3,6 +3,7 @@ import {
   BarChart3,
   Calendar,
   Columns3,
+  FileText,
   Plus,
   RefreshCw,
   Settings,
@@ -27,6 +28,7 @@ interface HeaderProps {
 const NAV_ITEMS: { id: AppView; label: string; mobileLabel: string; icon: typeof Columns3 }[] = [
   { id: 'kanban', label: 'Kanban', mobileLabel: 'Kanban', icon: Columns3 },
   { id: 'agenda', label: 'Agenda de Reuniões', mobileLabel: 'Agenda', icon: Calendar },
+  { id: 'quotes', label: 'Orçamentos', mobileLabel: 'Orçamentos', icon: FileText },
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Dashboard', icon: BarChart3 },
   { id: 'table', label: 'Tabela', mobileLabel: 'Tabela', icon: Table2 },
 ];
@@ -97,7 +99,13 @@ export function Header({
                   }`}
                 >
                   <Icon className={`h-3.5 w-3.5 xl:h-4 xl:w-4 ${isActive ? 'text-[#F97316]' : ''}`} />
-                  <span>{item.label}</span>
+                  {item.id === 'agenda' ? (
+                    <span>
+                      Agenda<span className="hidden 2xl:inline"> de Reuniões</span>
+                    </span>
+                  ) : (
+                    <span>{item.label}</span>
+                  )}
                 </button>
               );
             })}
@@ -108,11 +116,12 @@ export function Header({
             {/* Active User Selector */}
             <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5">
               <UserCheck className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
-              <label htmlFor="active-user-select" className="text-xs text-zinc-400 whitespace-nowrap">
+              <label htmlFor="active-user-select" className="hidden 2xl:inline text-xs text-zinc-400 whitespace-nowrap">
                 Atuando como:
               </label>
               <select
                 id="active-user-select"
+                aria-label="Atuando como"
                 value={settings.activeUser}
                 onChange={(e) => onChangeActiveUser(e.target.value)}
                 className="text-xs font-semibold text-zinc-100 bg-[#09090B] focus:outline-none cursor-pointer pr-1"
@@ -153,7 +162,7 @@ export function Header({
                 />
                 <span>
                   {isSavingToSheets
-                    ? 'Salvando na planilha...'
+                    ? 'Salvando...'
                     : isConnected
                       ? 'Planilha Conectada'
                       : 'Modo Local'}
@@ -169,7 +178,7 @@ export function Header({
                   className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-md border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700 disabled:opacity-50 whitespace-nowrap transition-colors cursor-pointer"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin text-[#F97316]' : 'text-zinc-400'}`} />
-                  <span className="hidden xl:inline">Sincronizar</span>
+                  <span className="hidden 2xl:inline">Sincronizar</span>
                 </button>
               )}
             </div>
@@ -183,7 +192,7 @@ export function Header({
               className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-md border border-zinc-800 bg-[#18181B] text-sm font-medium text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Settings className="h-4 w-4 text-zinc-400" />
-              <span className="hidden xl:inline">Planilha & Config</span>
+              <span className="hidden 2xl:inline">Planilha & Config</span>
             </button>
 
             {/* Primary CTA */}

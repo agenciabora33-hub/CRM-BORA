@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AgendaView } from './components/AgendaView';
 import { DashboardView } from './components/DashboardView';
 import { Header } from './components/Header';
@@ -7,11 +7,18 @@ import { LeadDetailDrawer } from './components/LeadDetailDrawer';
 import { MeetingRadarBar } from './components/MeetingRadarBar';
 import { NewProspectModal } from './components/NewProspectModal';
 import { PartnerSelectModal } from './components/PartnerSelectModal';
+import { QuotesView } from './components/QuotesView';
 import { SettingsModal } from './components/SettingsModal';
 import { TableView } from './components/TableView';
 import { ToastContainer } from './components/ToastContainer';
 import { useCrmStore } from './hooks/useCrmStore';
-import { AppView, Lead, LeadStatus } from './types/crm';
+import { useQuotesStore } from './hooks/useQuotesStore';
+import { AppView, Lead, LeadStatus, QuoteProposal } from './types/crm';
+import {
+  buildQuoteServiceLog,
+  calculateQuoteTotals,
+  shouldAutoAdvanceLeadToProposal,
+} from './utils/quoteLogic';
 
 export default function App() {
   const {
@@ -40,8 +47,11 @@ export default function App() {
     resetDemoData,
   } = useCrmStore();
 
+  const { quotes, upsertQuote, updateQuoteStatus, deleteQuote } = useQuotesStore();
+
   const [activeView, setActiveView] = useState<AppView>('kanban');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [quoteTargetLead, setQuoteTargetLead] = useState<Lead | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [newModalStatus, setNewModalStatus] = useState<LeadStatus>('Para Prospectar');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -59,6 +69,55 @@ export default function App() {
     setSelectedLeadId(lead.id);
     refreshOnLeadOpen();
   };
+
+  const handleGenerateQuoteForLead = (leadDraft: Lead) => {
+    setQuoteTargetLead(leadDraft);
+    setSelectedLeadId(null);
+    setActiveView('quotes');
+  };
+
+  const handleConsumeInitialLead = useCallback(() => {
+    setQuoteTargetLead(null);
+  }, []);
+
+  const handleProposalGenerated = useCallback(
+    (quote: QuoteProposal) => {
+      if (!quote.leadId) {
+        pushToast(`PDF ${quote.code} gerado e salvo em Orçamentos Recentes!`, 'success');
+        return;
+      }
+
+      const targetLead = leads.find((l) => l.id === quote.leadId);
+      if (!targetLead) {
+        pushToast(`PDF ${quote.code} gerado e salvo em Orçamentos Recentes!`, 'success');
+        return;
+      }
+
+      const totals = calculateQuoteTotals(
+        quote.items,
+        quote.setupDiscount,
+        quote.monthlyDiscount
+      );
+      const quoteLog = buildQuoteServiceLog(quote, totals, settings.activeUser);
+      const shouldAdvance = shouldAutoAdvanceLeadToProposal(targetLead.status);
+      const nextStatus: LeadStatus = shouldAdvance ? 'Reunião / Proposta' : targetLead.status;
+
+      const updatedLead: Lead = {
+        ...targetLead,
+        status: nextStatus,
+        estimatedValue:
+          totals.opportunityValue > 0 ? totals.opportunityValue : targetLead.estimatedValue,
+        serviceLogs: [quoteLog, ...(Array.isArray(targetLead.serviceLogs) ? targetLead.serviceLogs : [])],
+      };
+
+      const toastMsg = shouldAdvance
+        ? `PDF ${quote.code} gerado! Lead movido para "Reunião / Proposta" com histórico e valor atualizados.`
+        : `PDF ${quote.code} gerado e registrado no histórico de ${targetLead.companyName}!`;
+
+      updateLead(updatedLead, toastMsg);
+    },
+    [leads, pushToast, settings.activeUser, updateLead]
+  );
 
   return (
     <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col overflow-x-hidden">
@@ -117,6 +176,22 @@ export default function App() {
           />
         )}
 
+        {activeView === 'quotes' && (
+          <QuotesView
+            leads={leads}
+            quotes={quotes}
+            activeUser={settings.activeUser}
+            initialLeadForQuote={quoteTargetLead}
+            onConsumeInitialLead={handleConsumeInitialLead}
+            onSaveQuote={upsertQuote}
+            onUpdateQuoteStatus={updateQuoteStatus}
+            onDeleteQuote={deleteQuote}
+            onProposalGenerated={handleProposalGenerated}
+            onOpenLead={handleSelectLead}
+            onNotify={pushToast}
+          />
+        )}
+
         {activeView === 'dashboard' && (
           <DashboardView
             leads={leads}
@@ -160,6 +235,7 @@ export default function App() {
         onClose={() => setSelectedLeadId(null)}
         onSave={(updated, toastLabel) => updateLead(updated, toastLabel ?? 'Alterações salvas!')}
         onDelete={deleteLead}
+        onGenerateQuote={handleGenerateQuoteForLead}
       />
 
       <SettingsModal
@@ -187,3 +263,4 @@ export default function App() {
     </div>
   );
 }
+

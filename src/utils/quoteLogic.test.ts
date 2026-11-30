@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Lead } from '../types/crm';
+import {
+  BORA_SERVICE_CATALOG,
+  buildQuoteFilename,
+  buildQuoteServiceLog,
+  buildQuoteWhatsAppUrl,
+  calculateQuoteTotals,
+  createBlankQuote,
+  createDraftQuoteFromLead,
+  formatValidityLabel,
+  generateQuoteCode,
+  instantiateCatalogItems,
+  shouldAutoAdvanceLeadToProposal,
+} from './quoteLogic';
+
+test('BORA_SERVICE_CATALOG includes all 10 official Bora services and combos', () => {
+  assert.equal(BORA_SERVICE_CATALOG.length, 10);
+});
+
+test('generateQuoteCode produces sequential BDS-AAAAMMDD-XX codes for the same date', () => {
+  const ref = new Date(2026, 4, 10, 14, 0, 0);
+  assert.equal(generateQuoteCode([], ref), 'BDS-20260510-01');
+  assert.equal(
+    generateQuoteCode([{ code: 'BDS-20260510-01' }, { code: 'BDS-20260510-03' }], ref),
+    'BDS-20260510-04'
+  );
+  assert.equal(generateQuoteCode([{ code: 'BDS-20260509-09' }], ref), 'BDS-20260510-01');
+});
+
+test('calculateQuoteTotals separates setup, monthly, bonus, and applies fixed/percent discounts safely', () => {
+  const comboItems = instantiateCatalogItems('combo-2-busca-local');
+  const totalsNoDiscount = calculateQuoteTotals(comboItems);
+  assert.equal(totalsNoDiscount.setupSubtotal, 1999);
+  assert.equal(totalsNoDiscount.setupTotal, 1999);
+  assert.equal(totalsNoDiscount.monthlySubtotal, 697);
+  assert.equal(totalsNoDiscount.monthlyTotal, 697);
+  assert.equal(totalsNoDiscount.opportunityValue, 2696);
+
+  const totalsWithDiscounts = calculateQuoteTotals(
+    comboItems,
+    { type: 'fixed', value: 199 },
+    { type: 'percent', value: 10 }
+  );
+  assert.equal(totalsWithDiscounts.setupDiscountAmount, 199);
+  assert.equal(totalsWithDiscounts.setupTotal, 1800);
+  assert.equal(totalsWithDiscounts.monthlyDiscountAmount, 69.7);
+  assert.equal(totalsWithDiscounts.monthlyTotal, 627.3);
+
+  // Discount cannot make total negative
+  const totalsOverDiscount = calculateQuoteTotals(
+    comboItems,
+    { type: 'fixed', value: 99999 },
+    { type: 'percent', value: 150 }
+  );
+  assert.equal(totalsOverDiscount.setupTotal, 0);
+  assert.equal(totalsOverDiscount.monthlyTotal, 0);
+});
+
+test('createDraftQuoteFromLead pre-fills lead identity, segment, and diagnostic', () => {
+  const lead: Lead = {
+    id: 'lead-123',
+    createdAt: '2026-05-01T10:00:00.000Z',
+    updatedAt: '2026-05-01T10:00:00.000Z',
+    owner: 'Cláudio',
+    companyName: 'Clínica Serra Saúde',
+    contactName: 'Dra. Marina',
+    phone: '(54) 99911-2233',
+    websiteOrSocial: 'Sem Site, GBP Desatualizado',
+    websiteUrl: '',
+    googleBusinessUrl: '',
+    instagramUrl: '',
+    facebookUrl: '',
+    otherSocialUrl: '',
+    niche: 'Clínica',
+    status: 'Agendados',
+    callCount: 2,
+    estimatedValue: 0,
+    nextFollowUp: '2026-05-12',
+    notes: 'Interesse em site + Google Maps',
+  };
+
+  const quote = createDraftQuoteFromLead(lead, [], 'Cláudio', new Date(2026, 4, 10));
+  assert.equal(quote.leadId, 'lead-123');
+  assert.equal(quote.clientCompany, 'Clínica Serra Saúde');
+  assert.equal(quote.clientContact, 'Dra. Marina');
+  assert.equal(quote.clientPhone, '(54) 99911-2233');
+  assert.equal(quote.clientSegment, 'Clínica');
+  assert.match(quote.diagnosticObjective, /Sem Site, GBP Desatualizado/);
+  assert.match(quote.diagnosticObjective, /Interesse em site \+ Google Maps/);
+});
+
+test('buildQuoteFilename sanitizes accents and spaces cleanly', () => {
+  assert.equal(
+    buildQuoteFilename('Clínica São João & Filhos!'),
+    'Proposta-Bora-Digital-Clinica-Sao-Joao-Filhos.pdf'
+  );
+  assert.equal(buildQuoteFilename(''), 'Proposta-Bora-Digital-Cliente.pdf');
+});
+
+test('buildQuoteWhatsAppUrl formats executive summary and phone normalization', () => {
+  const quote = createBlankQuote([], 'Cláudio', new Date(2026, 4, 10));
+  quote.clientCompany = 'Odonto Prime';
+  quote.clientContact = 'Dr. Lucas';
+  quote.clientPhone = '(54) 99123-4567';
+  const totals = calculateQuoteTotals(quote.items);
+
+  const url = buildQuoteWhatsAppUrl(quote, totals);
+  assert.ok(url);
+  assert.match(url!, /^https:\/\/wa\.me\/5554991234567\?text=/);
+  const decoded = decodeURIComponent(url!.split('?text=')[1]);
+  assert.match(decoded, /Dr\. Lucas/);
+  assert.match(decoded, /Odonto Prime/);
+  assert.match(decoded, /BDS-20260510-01/);
+  assert.match(decoded, /Total Setup/);
+  assert.match(decoded, /Total Mensal/);
+});
+
+test('buildQuoteServiceLog and shouldAutoAdvanceLeadToProposal work as expected', () => {
+  const quote = createBlankQuote([], 'Cláudio', new Date(2026, 4, 10));
+  quote.status = 'Enviado';
+  const totals = calculateQuoteTotals(quote.items);
+  const log = buildQuoteServiceLog(quote, totals, 'Cláudio', new Date(2026, 4, 10, 15, 30));
+
+  assert.equal(log.scheduledBadge, `📄 Orçamento ${quote.code}`);
+  assert.equal(log.targetStatus, 'Reunião / Proposta');
+  assert.match(log.content, /Setup:/);
+  assert.match(log.content, /Mensal:/);
+
+  assert.equal(shouldAutoAdvanceLeadToProposal('Para Prospectar'), true);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Interesse / Conversa'), true);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Agendados'), true);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Reunião / Proposta'), false);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Fechado (Ganho)'), false);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Perdido'), false);
+});
+
+test('formatValidityLabel calculates preset expiration dates in pt-BR format', () => {
+  assert.equal(formatValidityLabel('2026-05-10', '15', ''), '15 dias (até 25/05/2026)');
+  assert.equal(formatValidityLabel('2026-05-10', 'custom', 'Válida até sexta-feira'), 'Válida até sexta-feira');
+});

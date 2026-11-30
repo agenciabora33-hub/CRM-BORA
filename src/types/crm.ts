@@ -70,7 +70,7 @@ export interface AgencySettings {
   lastSyncedAt: string | null;
 }
 
-export type AppView = 'kanban' | 'agenda' | 'dashboard' | 'table';
+export type AppView = 'kanban' | 'agenda' | 'dashboard' | 'table' | 'quotes';
 
 export type FollowUpUrgency = 'overdue' | 'today' | 'upcoming' | 'future' | 'none';
 
@@ -79,3 +79,54 @@ export interface ToastMessage {
   message: string;
   variant: 'success' | 'info' | 'error';
 }
+
+export type QuoteStatus = 'Rascunho' | 'Enviado' | 'Aprovado' | 'Recusado';
+
+export type QuoteBillingType = 'setup' | 'monthly' | 'bonus';
+
+export type QuoteDiscountType = 'fixed' | 'percent';
+
+export interface QuoteDiscount {
+  type: QuoteDiscountType;
+  value: number;
+}
+
+export interface QuoteItem {
+  id: string;
+  badge: string;
+  title: string;
+  deliverables: string;
+  billingType: QuoteBillingType;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface QuoteProposal {
+  id: string;
+  code: string;
+  status: QuoteStatus;
+  createdAt: string;
+  updatedAt: string;
+  issueDate: string;
+  validityPreset: '7' | '15' | '30' | 'custom';
+  validityText: string;
+  title: string;
+  subtitle: string;
+  leadId: string | null;
+  clientCompany: string;
+  clientContact: string;
+  clientPhone: string;
+  clientLocation: string;
+  clientSegment: string;
+  diagnosticObjective: string;
+  items: QuoteItem[];
+  setupDiscount: QuoteDiscount;
+  monthlyDiscount: QuoteDiscount;
+  paymentSetupTerms: string;
+  paymentMonthlyTerms: string;
+  deliveryDeadline: string;
+  adBudgetNote: string;
+  generalNotes: string;
+  author: string;
+}
+

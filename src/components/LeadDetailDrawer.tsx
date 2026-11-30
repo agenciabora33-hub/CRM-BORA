@@ -62,6 +62,7 @@ interface LeadDetailDrawerProps {
   onClose: () => void;
   onSave: (updated: Lead, toastLabel?: string) => void;
   onDelete: (leadId: string) => void;
+  onGenerateQuote?: (lead: Lead) => void;
 }
 
 type ContactType = 'Ligação' | 'WhatsApp' | 'Pessoal';
@@ -195,6 +196,7 @@ function LeadDetailDrawerContent({
   onClose,
   onSave,
   onDelete,
+  onGenerateQuote,
 }: LeadDetailDrawerProps) {
   const [draft, setDraft] = useState<Lead | null>(() => (lead ? hydrateDraftDefaults(lead) : null));
   const [activeContactType, setActiveContactType] = useState<ContactType | null>(null);
@@ -638,6 +640,18 @@ function LeadDetailDrawerContent({
                 <MessageCircle className="h-4 w-4" />
                 <span className="hidden md:inline">WhatsApp</span>
               </a>
+            )}
+
+            {onGenerateQuote && (
+              <button
+                type="button"
+                onClick={() => onGenerateQuote(draft)}
+                data-testid="lead-generate-quote-btn"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/50 bg-[#F97316] hover:bg-[#EA580C] text-white px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              >
+                <FileText className="h-4 w-4" />
+                <span>Gerar Orçamento / Proposta PDF</span>
+              </button>
             )}
           </div>
 
