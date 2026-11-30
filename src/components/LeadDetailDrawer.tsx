@@ -580,7 +580,7 @@ function LeadDetailDrawerContent({
           </div>
 
           {/* Large Eye-Catching Decisor & Contact Phone Banner */}
-          <div className="flex flex-wrap items-center gap-3 sm:gap-5 rounded-xl border border-orange-500/35 bg-[#18181B] px-4 py-2 shrink-0">
+          <div className="w-full lg:w-auto max-w-full flex flex-wrap items-center gap-2.5 sm:gap-5 rounded-xl border border-orange-500/35 bg-[#18181B] px-3 sm:px-4 py-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-9 w-9 rounded-lg bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0">
                 <User className="h-4 w-4 text-[#F97316]" />
@@ -653,10 +653,10 @@ function LeadDetailDrawerContent({
 
         {/* Form Content + Pinned Footer */}
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto lg:overflow-hidden p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-10 gap-4 sm:gap-5 min-h-0">
-            {/* Left Column: 40% (lg:col-span-4) - Contact Action Buttons + Smart Scheduling + Service Logs History */}
-            <div className="lg:col-span-4 flex flex-col gap-3 min-h-0">
-              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3.5 flex flex-col gap-2.5 shrink-0">
+          <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden modal-scroll p-4 sm:p-5 flex flex-col lg:grid lg:grid-cols-10 gap-4 sm:gap-5">
+            {/* Left Column: 40% (lg:col-span-4) - Contact Action Buttons + Next Call Return + Service Logs History */}
+            <div className="shrink-0 lg:shrink lg:col-span-4 lg:h-full lg:overflow-y-auto lg:pr-2 lg:pb-6 modal-scroll flex flex-col gap-2.5 lg:min-h-0">
+              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
                     Registrar Contato & Evolução
@@ -667,11 +667,11 @@ function LeadDetailDrawerContent({
                 </div>
 
                 {/* 3 Clickable Contact Type Counters */}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={() => handleOpenContactForm('Ligação')}
-                    className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       activeContactType === 'Ligação'
                         ? 'bg-orange-500 text-white border-orange-400'
                         : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
@@ -679,7 +679,7 @@ function LeadDetailDrawerContent({
                   >
                     <Phone className="h-3.5 w-3.5 shrink-0" />
                     <span>Ligação</span>
-                    <span className="font-mono tabular-nums text-[11px] opacity-80">
+                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
                       ({callLogsCount})
                     </span>
                   </button>
@@ -687,7 +687,7 @@ function LeadDetailDrawerContent({
                   <button
                     type="button"
                     onClick={() => handleOpenContactForm('WhatsApp')}
-                    className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       activeContactType === 'WhatsApp'
                         ? 'bg-emerald-600 text-white border-emerald-500'
                         : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
@@ -695,7 +695,7 @@ function LeadDetailDrawerContent({
                   >
                     <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                     <span>WhatsApp</span>
-                    <span className="font-mono tabular-nums text-[11px] opacity-80">
+                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
                       ({whatsappLogsCount})
                     </span>
                   </button>
@@ -703,7 +703,7 @@ function LeadDetailDrawerContent({
                   <button
                     type="button"
                     onClick={() => handleOpenContactForm('Pessoal')}
-                    className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       activeContactType === 'Pessoal'
                         ? 'bg-amber-600 text-white border-amber-500'
                         : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
@@ -711,7 +711,7 @@ function LeadDetailDrawerContent({
                   >
                     <Users className="h-3.5 w-3.5 shrink-0" />
                     <span>Pessoal</span>
-                    <span className="font-mono tabular-nums text-[11px] opacity-80">
+                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
                       ({personalLogsCount})
                     </span>
                   </button>
@@ -720,7 +720,7 @@ function LeadDetailDrawerContent({
 
               {/* Active Contact Input Form */}
               {activeContactType && (
-                <div className="rounded-xl border border-orange-500/40 bg-[#09090B] p-3.5 flex flex-col gap-2.5 shrink-0 overflow-y-auto max-h-[340px]">
+                <div className="rounded-xl border border-orange-500/40 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-orange-400">
                       Novo Registro de {activeContactType} ({activeUser})
@@ -893,12 +893,12 @@ function LeadDetailDrawerContent({
               )}
 
               {/* Próximo Retorno (Ligação / WhatsApp) Card */}
-              <div className="rounded-xl border border-blue-500/30 bg-[#09090B] p-3.5 flex flex-col gap-2.5 shrink-0">
+              <div className="rounded-xl border border-blue-500/30 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Phone className="h-3.5 w-3.5 text-blue-400 shrink-0" />
                     <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider truncate">
-                      📞 Próximo Retorno (Ligação / WhatsApp)
+                      Próximo Retorno (Ligação / WhatsApp)
                     </span>
                   </div>
                   {draft.nextCallDate && (
@@ -939,12 +939,12 @@ function LeadDetailDrawerContent({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1">
+                <div className="grid grid-cols-4 gap-1">
                   {[
                     { label: 'Amanhã', days: 1 },
-                    { label: '+2 dias', days: 2 },
-                    { label: '+5 dias', days: 5 },
-                    { label: 'Próx. Semana', days: 7 },
+                    { label: '+2d', days: 2 },
+                    { label: '+5d', days: 5 },
+                    { label: 'Próx. Sem.', days: 7 },
                   ].map((s) => (
                     <button
                       key={s.label}
@@ -954,24 +954,24 @@ function LeadDetailDrawerContent({
                         target.setDate(target.getDate() + s.days);
                         updateDraftFields({ nextCallDate: getTodayIsoDate(target) });
                       }}
-                      className="px-2 py-0.5 rounded border border-zinc-800 bg-[#141418] hover:border-blue-500/50 text-[11px] text-zinc-300 cursor-pointer"
+                      className="px-1.5 py-1 rounded border border-zinc-800 bg-[#141418] hover:border-blue-500/50 text-[11px] text-zinc-300 text-center cursor-pointer truncate"
                     >
                       {s.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap gap-1">
+                <div className="grid grid-cols-3 gap-1">
                   {[
                     { label: 'Manhã (09h)', time: '09:00' },
                     { label: 'Tarde (14h)', time: '14:00' },
-                    { label: 'Fim do dia (17h)', time: '17:00' },
+                    { label: '17h', time: '17:00' },
                   ].map((p) => (
                     <button
                       key={p.time}
                       type="button"
                       onClick={() => updateDraftFields({ nextCallTime: p.time })}
-                      className={`px-2 py-0.5 rounded border text-[11px] cursor-pointer ${
+                      className={`px-1.5 py-1 rounded border text-[11px] text-center cursor-pointer truncate ${
                         draft.nextCallTime === p.time
                           ? 'bg-blue-600 border-blue-500 text-white'
                           : 'border-zinc-800 bg-[#141418] text-zinc-300 hover:border-zinc-700'
@@ -998,7 +998,7 @@ function LeadDetailDrawerContent({
               </div>
 
               {/* Service Logs History */}
-              <div className="flex-1 rounded-xl border border-zinc-800 bg-[#09090B] p-3.5 flex flex-col gap-2.5 min-h-[180px] overflow-hidden">
+              <div className="grow shrink-0 rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2 min-h-[220px]">
                 <div className="flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Clock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
@@ -1031,7 +1031,7 @@ function LeadDetailDrawerContent({
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1">
+                <div className="flex-1 flex flex-col gap-2">
                   {(!draft.serviceLogs || draft.serviceLogs.length === 0) ? (
                     isCorruptedRemoteLogs ? (
                       <div className="py-6 px-3.5 text-center text-xs text-amber-200/90 border border-amber-500/35 bg-amber-500/10 rounded-lg space-y-1.5">
@@ -1109,7 +1109,7 @@ function LeadDetailDrawerContent({
             </div>
 
             {/* Right Column: 60% (lg:col-span-6) */}
-            <div className="lg:col-span-6 flex flex-col gap-3 min-h-0 lg:overflow-y-auto pr-0.5">
+            <div className="shrink-0 lg:shrink lg:col-span-6 lg:h-full lg:overflow-y-auto lg:pr-2 pb-6 modal-scroll flex flex-col gap-3 lg:min-h-0">
               {/* Feature 4: Post-Meeting Quick Action Bar when status === Reunião / Proposta */}
               {draft.status === 'Reunião / Proposta' && (
                 <div
