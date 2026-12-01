@@ -168,15 +168,17 @@ export default async function handler(req: ApiRequestLike, res: ApiResponseLike)
   }
 
   const isSandbox = process.env.AUTENTIQUE_SANDBOX === 'true';
-  const agencyEmail = (process.env.AGENCIA_EMAIL || '').trim();
+  const agencyEmail = (process.env.AGENCIA_EMAIL || 'agenciabora33@gmail.com').trim();
   const { page, agencyX, agencyY, clientX, clientY } = pdfResult.signaturePositions;
 
   const signers: {
+    name?: string;
     email: string;
     action: 'SIGN';
     positions: { x: string; y: string; z: number }[];
   }[] = [
     {
+      name: payload.clientLegalName,
       email: payload.clientEmail,
       action: 'SIGN',
       positions: [{ x: clientX, y: clientY, z: page }],
@@ -189,6 +191,7 @@ export default async function handler(req: ApiRequestLike, res: ApiResponseLike)
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(agencyEmail)
   ) {
     signers.push({
+      name: 'Agência Bora Digital Strategy',
       email: agencyEmail,
       action: 'SIGN',
       positions: [{ x: agencyX, y: agencyY, z: page }],
