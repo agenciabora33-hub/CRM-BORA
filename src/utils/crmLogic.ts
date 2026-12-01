@@ -8,6 +8,10 @@ import {
   PrototypeStatus,
   ServiceLog,
 } from '../types/crm';
+import {
+  normalizeContractStatus,
+  normalizeProposalScopes,
+} from './proposalLogic';
 
 export const NICHE_SUGGESTIONS = [
   'Clínica',
@@ -1032,6 +1036,17 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     nextCallDate: raw.nextCallDate ? String(raw.nextCallDate).slice(0, 10) : '',
     nextCallTime: raw.nextCallTime ? String(raw.nextCallTime).trim() : '',
     nextCallNote: raw.nextCallNote ? String(raw.nextCallNote).trim() : '',
+    proposalScopes: normalizeProposalScopes(raw.proposalScopes),
+    proposalScopeNotes: raw.proposalScopeNotes ? String(raw.proposalScopeNotes).trim() : '',
+    proposalMonthlyFee: Math.max(0, Number(raw.proposalMonthlyFee) || 0),
+    contractStatus: normalizeContractStatus(raw.contractStatus),
+    contractUrl: raw.contractUrl ? String(raw.contractUrl).trim() : '',
+    contractDocumentId: raw.contractDocumentId ? String(raw.contractDocumentId).trim() : '',
+    contractAcceptedAt: raw.contractAcceptedAt ? String(raw.contractAcceptedAt).trim() : '',
+    clientLegalName: raw.clientLegalName ? String(raw.clientLegalName).trim() : '',
+    clientTaxId: raw.clientTaxId ? String(raw.clientTaxId).trim() : '',
+    clientEmail: raw.clientEmail ? String(raw.clientEmail).trim() : '',
+    clientAddress: raw.clientAddress ? String(raw.clientAddress).trim() : '',
   };
 }
 
@@ -1062,6 +1077,7 @@ export interface MergeRemoteLeadsOptions {
   deletedLogIds?: ReadonlySet<string>;
   unparsedServiceLogIds?: ReadonlySet<string>;
   hasMeetingColumns?: boolean;
+  hasProposalColumns?: boolean;
 }
 
 export function mergeRemoteLeads(
@@ -1070,7 +1086,12 @@ export function mergeRemoteLeads(
   hasServiceLogsColumn: boolean,
   options: MergeRemoteLeadsOptions = {}
 ): Lead[] {
-  const { deletedLogIds, unparsedServiceLogIds, hasMeetingColumns = true } = options;
+  const {
+    deletedLogIds,
+    unparsedServiceLogIds,
+    hasMeetingColumns = true,
+    hasProposalColumns = true,
+  } = options;
   const localById = new Map(localLeads.map((lead) => [lead.id, lead]));
 
   return remoteLeads.map((remote) => {
@@ -1101,6 +1122,22 @@ export function mergeRemoteLeads(
         }
       : {};
 
+    const preserveLocalProposalFields = !hasProposalColumns
+      ? {
+          proposalScopes: local.proposalScopes ?? remote.proposalScopes,
+          proposalScopeNotes: local.proposalScopeNotes ?? remote.proposalScopeNotes ?? '',
+          proposalMonthlyFee: local.proposalMonthlyFee ?? remote.proposalMonthlyFee ?? 0,
+          contractStatus: local.contractStatus ?? remote.contractStatus ?? 'not_sent',
+          contractUrl: local.contractUrl ?? remote.contractUrl ?? '',
+          contractDocumentId: local.contractDocumentId ?? remote.contractDocumentId ?? '',
+          contractAcceptedAt: local.contractAcceptedAt ?? remote.contractAcceptedAt ?? '',
+          clientLegalName: local.clientLegalName ?? remote.clientLegalName ?? '',
+          clientTaxId: local.clientTaxId ?? remote.clientTaxId ?? '',
+          clientEmail: local.clientEmail ?? remote.clientEmail ?? '',
+          clientAddress: local.clientAddress ?? remote.clientAddress ?? '',
+        }
+      : {};
+
     if (localTs > remoteTs) {
       return {
         ...local,
@@ -1112,6 +1149,7 @@ export function mergeRemoteLeads(
       return {
         ...remote,
         ...preserveLocalMeetingFields,
+        ...preserveLocalProposalFields,
         serviceLogs: mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds),
       };
     }
@@ -1119,6 +1157,7 @@ export function mergeRemoteLeads(
     return {
       ...remote,
       ...preserveLocalMeetingFields,
+      ...preserveLocalProposalFields,
       serviceLogs:
         remoteLogs.length > 0
           ? mergeServiceLogsById(remoteLogs, localTs === remoteTs ? localLogs : [], deletedLogIds)

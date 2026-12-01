@@ -1,6 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import autentiqueContractHandler from './api/autentique-contract.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -47,7 +49,7 @@ function validateScriptUrl(rawUrl: string): { valid: true; url: string } | { val
     return {
       valid: false,
       error:
-        'Você colou a URL de teste (/dev), que exige login na sua conta Google. Use a URL de produção que termina em /exec.',
+        'URL de teste (/dev), exige login na sua conta Google. Use a URL de produção que termina em /exec.',
     };
   }
 
@@ -83,6 +85,10 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.all('/api/autentique-contract', (req, res) => {
+    void autentiqueContractHandler(req, res);
   });
 
   app.post('/api/sheets-proxy', async (req, res) => {

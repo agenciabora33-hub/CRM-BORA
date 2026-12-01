@@ -7,12 +7,14 @@ import {
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
+  normalizeLead,
   normalizeLeadStatus,
   normalizeMeetingFormat,
   normalizePrototypeChecklist,
   normalizePrototypeStatus,
   parseServiceLogsValue,
 } from '../utils/crmLogic';
+import { DEFAULT_PROPOSAL_SCOPES } from '../utils/proposalLogic';
 import {
   fetchWorkspaceFromSheets,
   isValidAppsScriptUrl,
@@ -37,22 +39,9 @@ function loadInitialLeads(): Lead[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map((item) => ({
-          ...item,
-          status: normalizeLeadStatus(item.status),
-          websiteUrl: item.websiteUrl ?? '',
-          googleBusinessUrl: item.googleBusinessUrl ?? '',
-          instagramUrl: item.instagramUrl ?? '',
-          facebookUrl: item.facebookUrl ?? '',
-          otherSocialUrl: item.otherSocialUrl ?? '',
-          serviceLogs: parseServiceLogsValue(item.serviceLogs, item.owner || DEFAULT_SETTINGS.activeUser),
-          meetingTime: typeof item.meetingTime === 'string' ? item.meetingTime : '',
-          meetingFormat: normalizeMeetingFormat(item.meetingFormat),
-          meetingUrl: typeof item.meetingUrl === 'string' ? item.meetingUrl : '',
-          prototypeStatus: normalizePrototypeStatus(item.prototypeStatus),
-          prototypeUrl: typeof item.prototypeUrl === 'string' ? item.prototypeUrl : '',
-          prototypeChecklist: normalizePrototypeChecklist(item.prototypeChecklist),
-        }));
+        return parsed.map((item) =>
+          normalizeLead(item, item?.owner || DEFAULT_SETTINGS.activeUser)
+        );
       }
     }
   } catch {
@@ -339,6 +328,7 @@ export function useCrmStore() {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
+              hasProposalColumns: workspace.hasProposalColumns,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);
@@ -416,6 +406,17 @@ export function useCrmStore() {
         prototypeStatus: 'pending',
         prototypeUrl: '',
         prototypeChecklist: { ...DEFAULT_PROTOTYPE_CHECKLIST },
+        proposalScopes: [...DEFAULT_PROPOSAL_SCOPES],
+        proposalScopeNotes: '',
+        proposalMonthlyFee: 0,
+        contractStatus: 'not_sent',
+        contractUrl: '',
+        contractDocumentId: '',
+        contractAcceptedAt: '',
+        clientLegalName: '',
+        clientTaxId: '',
+        clientEmail: '',
+        clientAddress: '',
       };
 
       commitLeads((prev) => [newLead, ...prev]);
@@ -665,6 +666,7 @@ export function useCrmStore() {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
+              hasProposalColumns: workspace.hasProposalColumns,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);

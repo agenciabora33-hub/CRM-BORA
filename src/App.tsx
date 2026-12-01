@@ -7,13 +7,16 @@ import { LeadDetailDrawer } from './components/LeadDetailDrawer';
 import { MeetingRadarBar } from './components/MeetingRadarBar';
 import { NewProspectModal } from './components/NewProspectModal';
 import { PartnerSelectModal } from './components/PartnerSelectModal';
+import { ContractAcceptedPayload, PublicProposalView } from './components/PublicProposalView';
 import { QuotesView } from './components/QuotesView';
 import { SettingsModal } from './components/SettingsModal';
 import { TableView } from './components/TableView';
 import { ToastContainer } from './components/ToastContainer';
 import { useCrmStore } from './hooks/useCrmStore';
 import { useQuotesStore } from './hooks/useQuotesStore';
-import { AppView, Lead, LeadStatus, QuoteProposal } from './types/crm';
+import { AppView, Lead, LeadStatus, QuoteProposal, ServiceLog } from './types/crm';
+import { generateUuid } from './utils/crmLogic';
+import { resolvePublicProposalIdFromLocation } from './utils/proposalLogic';
 import {
   buildQuoteServiceLog,
   calculateQuoteTotals,
@@ -65,6 +68,10 @@ export default function App() {
 
   const { quotes, upsertQuote, updateQuoteStatus, deleteQuote } = useQuotesStore();
 
+  const [publicProposalId, setPublicProposalId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return resolvePublicProposalIdFromLocation(window.location.search, window.location.pathname);
+  });
   const [activeView, setActiveView] = useState<AppView>(resolveInitialViewFromUrl);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [quoteTargetLead, setQuoteTargetLead] = useState<Lead | null>(null);
@@ -78,6 +85,18 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setPublicProposalId(
+        resolvePublicProposalIdFromLocation(window.location.search, window.location.pathname)
+      );
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (publicProposalId) return;
     const url = new URL(window.location.href);
     if (activeView === 'kanban') {
       url.searchParams.delete('view');
@@ -85,7 +104,7 @@ export default function App() {
       url.searchParams.set('view', activeView);
     }
     window.history.replaceState(null, '', url.toString());
-  }, [activeView]);
+  }, [activeView, publicProposalId]);
 
   const handleOpenNewProspect = (initialStatus: LeadStatus = 'Para Prospectar') => {
     setNewModalStatus(initialStatus);
@@ -145,6 +164,58 @@ export default function App() {
     },
     [leads, pushToast, settings.activeUser, updateLead]
   );
+
+  const handlePublicContractGenerated = useCallback(
+    (target: Lead, contract: ContractAcceptedPayload) => {
+      const now = new Date();
+      const day = String(now.getDate()).padStart(2, '0');
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const year = now.getFullYear();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const timestamp = `${day}/${month}/${year} ${hours}:${minutes}`;
+
+      const acceptedLog: ServiceLog = {
+        id: generateUuid(),
+        timestamp,
+        author: contract.clientLegalName || target.contactName || 'Cliente',
+        targetStatus: 'Reunião / Proposta',
+        content: '✍️ Proposta aceita e contrato gerado no Autentique',
+      };
+
+      const updatedLead: Lead = {
+        ...target,
+        status: 'Reunião / Proposta',
+        contractStatus: 'contract_generated',
+        contractUrl: contract.shortLink,
+        contractDocumentId: contract.documentId,
+        contractAcceptedAt: now.toISOString(),
+        clientLegalName: contract.clientLegalName,
+        clientTaxId: contract.clientTaxId,
+        clientEmail: contract.clientEmail,
+        clientAddress: contract.clientAddress,
+        serviceLogs: [acceptedLog, ...(Array.isArray(target.serviceLogs) ? target.serviceLogs : [])],
+      };
+
+      updateLead(updatedLead, 'Proposta aceita e contrato gerado no Autentique!');
+    },
+    [updateLead]
+  );
+
+  if (publicProposalId) {
+    const publicTargetLead = leads.find((l) => l.id === publicProposalId) ?? null;
+    return (
+      <>
+        <PublicProposalView
+          lead={publicTargetLead}
+          isLoadingRemote={isSyncing}
+          logoUrl={settings.logoUrl}
+          onContractGenerated={handlePublicContractGenerated}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col overflow-x-hidden">

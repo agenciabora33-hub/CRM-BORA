@@ -49,6 +49,7 @@ import {
   parseDiagnosticValue,
   toggleDiagnosticTag,
 } from '../utils/crmLogic';
+import { LeadProposalContractCard } from './LeadProposalContractCard';
 
 interface LeadDetailDrawerProps {
   lead: Lead | null;
@@ -1481,6 +1482,19 @@ function LeadDetailDrawerContent({
                   </div>
                 </div>
               </div>
+
+              {/* Proposta Comercial & Contrato Card */}
+              <LeadProposalContractCard
+                draft={draft}
+                onUpdateDraft={updateDraftFields}
+                onSaveImmediate={(nextLead, toastLabel) => {
+                  isNotesDirtyRef.current = false;
+                  isStatusDirtyRef.current = false;
+                  isDetailsDirtyRef.current = false;
+                  setDraft(nextLead);
+                  onSave(nextLead, toastLabel);
+                }}
+              />
 
               {/* Anotações do Lead */}
               <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-1.5 shrink-0">

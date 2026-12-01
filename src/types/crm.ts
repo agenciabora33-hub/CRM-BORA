@@ -29,6 +29,12 @@ export interface ServiceLog {
   scheduledBadge?: string;
 }
 
+export type ContractStatus =
+  | 'not_sent'
+  | 'awaiting_acceptance'
+  | 'contract_generated'
+  | 'signed';
+
 export interface Lead {
   id: string;
   createdAt: string;
@@ -59,6 +65,17 @@ export interface Lead {
   nextCallDate?: string;
   nextCallTime?: string;
   nextCallNote?: string;
+  proposalScopes?: string[];
+  proposalScopeNotes?: string;
+  proposalMonthlyFee?: number;
+  contractStatus?: ContractStatus;
+  contractUrl?: string;
+  contractDocumentId?: string;
+  contractAcceptedAt?: string;
+  clientLegalName?: string;
+  clientTaxId?: string;
+  clientEmail?: string;
+  clientAddress?: string;
 }
 
 export interface AgencySettings {

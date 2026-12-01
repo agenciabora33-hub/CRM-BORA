@@ -34,7 +34,18 @@ const HEADERS = [
   'prototypeChecklist',
   'nextCallDate',
   'nextCallTime',
-  'nextCallNote'
+  'nextCallNote',
+  'proposalScopes',
+  'proposalScopeNotes',
+  'proposalMonthlyFee',
+  'contractStatus',
+  'contractUrl',
+  'contractDocumentId',
+  'contractAcceptedAt',
+  'clientLegalName',
+  'clientTaxId',
+  'clientEmail',
+  'clientAddress'
 ];
 
 function getOrCreateLeadsSheet() {
@@ -155,7 +166,7 @@ function writeRemoteSettings(settings) {
 function leadToRow(lead, activeHeaders) {
   return activeHeaders.map(function (key) {
     var val = lead[key];
-    if (key === 'callCount' || key === 'estimatedValue') {
+    if (key === 'callCount' || key === 'estimatedValue' || key === 'proposalMonthlyFee') {
       return Number(val) || 0;
     }
     if (key === 'serviceLogs') {
@@ -188,6 +199,15 @@ function leadToRow(lead, activeHeaders) {
       }
       return '{}';
     }
+    if (key === 'proposalScopes') {
+      if (Array.isArray(val)) {
+        return JSON.stringify(val);
+      }
+      if (typeof val === 'string' && val.trim()) {
+        return val;
+      }
+      return '[]';
+    }
     return val !== undefined && val !== null ? String(val) : '';
   });
 }
@@ -198,9 +218,9 @@ function rowToLead(row, activeHeaders) {
     var key = activeHeaders[i];
     if (!key) continue;
     var val = row[i];
-    if (key === 'callCount' || key === 'estimatedValue') {
+    if (key === 'callCount' || key === 'estimatedValue' || key === 'proposalMonthlyFee') {
       obj[key] = Number(val) || 0;
-    } else if (key === 'serviceLogs') {
+    } else if (key === 'serviceLogs' || key === 'proposalScopes') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
     } else if (key === 'prototypeChecklist') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '{}';

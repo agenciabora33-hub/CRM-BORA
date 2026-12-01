@@ -13,6 +13,7 @@ export interface SheetsFetchResult {
   settings: RemoteAgencySettings | null;
   hasServiceLogsColumn: boolean;
   hasMeetingColumns: boolean;
+  hasProposalColumns: boolean;
   unparsedServiceLogIds: string[];
 }
 
@@ -268,6 +269,17 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
     nextCallDate: lead.nextCallDate || '',
     nextCallTime: lead.nextCallTime || '',
     nextCallNote: lead.nextCallNote || '',
+    proposalScopes: JSON.stringify(Array.isArray(lead.proposalScopes) ? lead.proposalScopes : []),
+    proposalScopeNotes: lead.proposalScopeNotes || '',
+    proposalMonthlyFee: Math.max(0, Number(lead.proposalMonthlyFee) || 0),
+    contractStatus: lead.contractStatus || 'not_sent',
+    contractUrl: lead.contractUrl || '',
+    contractDocumentId: lead.contractDocumentId || '',
+    contractAcceptedAt: lead.contractAcceptedAt || '',
+    clientLegalName: lead.clientLegalName || '',
+    clientTaxId: lead.clientTaxId || '',
+    clientEmail: lead.clientEmail || '',
+    clientAddress: lead.clientAddress || '',
     serviceLogs: serializedLogs,
   };
 }
@@ -298,6 +310,11 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
       Object.prototype.hasOwnProperty.call(item, 'prototypeStatus') ||
       Object.prototype.hasOwnProperty.call(item, 'meetingTime')
   );
+  const hasProposalColumns = rawLeads.some(
+    (item) =>
+      Object.prototype.hasOwnProperty.call(item, 'contractStatus') ||
+      Object.prototype.hasOwnProperty.call(item, 'proposalScopes')
+  );
   const unparsedServiceLogIds: string[] = [];
   const leads = rawLeads.map((item) => {
     const normalized = normalizeLeadFromRemote(item, fallbackOwner);
@@ -318,6 +335,7 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
     settings: normalizeRemoteSettings(data.settings),
     hasServiceLogsColumn,
     hasMeetingColumns,
+    hasProposalColumns,
     unparsedServiceLogIds,
   };
 }

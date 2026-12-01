@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/proposta/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}
