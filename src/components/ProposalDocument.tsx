@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { QuoteItem, QuoteProposal } from '../types/crm';
 import { formatCurrencyBRL, formatDateBR } from '../utils/crmLogic';
 import {
+  buildPublicProposalApprovalUrl,
+  calculateSetupInstallments,
+} from '../utils/proposalLogic';
+import {
   BORA_BRAND_INFO,
   calculateQuoteTotals,
   formatValidityLabel,
@@ -316,7 +320,9 @@ export function ProposalDocument({ quote, logoUrl }: ProposalDocumentProps) {
   }, [resolvedLogoUrl]);
 
   const totals = calculateQuoteTotals(quote.items, quote.setupDiscount, quote.monthlyDiscount);
+  const setupInstallments = calculateSetupInstallments(totals.setupTotal);
   const partner = resolvePartnerContact(quote.author);
+  const approvalUrl = buildPublicProposalApprovalUrl(quote.leadId || quote.id);
   const resolvedValidity =
     quote.validityPreset === 'custom'
       ? quote.validityText
@@ -683,6 +689,31 @@ export function ProposalDocument({ quote, logoUrl }: ProposalDocumentProps) {
                     {formatCurrencyBRL(totals.setupTotal)}
                   </span>
                 </div>
+
+                <div
+                  data-testid="pdf-setup-split-box"
+                  style={{
+                    marginTop: '10px',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: '#FFF7ED',
+                    border: '1px solid #FDBA74',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      color: '#C2410C',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    2x de {formatCurrencyBRL(setupInstallments.entry50)}
+                  </div>
+                  <div style={{ fontSize: '10px', fontWeight: 600, color: COLORS.slate700, marginTop: '2px' }}>
+                    50% na aprovação da proposta • 50% na entrega do projeto
+                  </div>
+                </div>
               </div>
             )}
 
@@ -862,6 +893,55 @@ export function ProposalDocument({ quote, logoUrl }: ProposalDocumentProps) {
                 {quote.generalNotes}
               </div>
             )}
+          </div>
+
+          {/* Clickable Contract Approval CTA Block (linked via jsPDF pdf.link annotation) */}
+          <div
+            style={{
+              marginTop: '18px',
+              padding: '16px 20px',
+              borderRadius: '10px',
+              backgroundColor: '#ECFDF5',
+              border: '1.5px solid #10B981',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <a
+              href={approvalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-pdf-cta-button="true"
+              data-pdf-cta-url={approvalUrl}
+              style={{
+                display: 'inline-block',
+                backgroundColor: '#059669',
+                color: '#FFFFFF',
+                textDecoration: 'none',
+                fontWeight: 800,
+                fontSize: '13.5px',
+                letterSpacing: '0.02em',
+                padding: '12px 26px',
+                borderRadius: '8px',
+                border: '2px solid #EA580C',
+              }}
+            >
+              ✅ APROVAR PROPOSTA E GERAR CONTRATO ONLINE
+            </a>
+            <p
+              style={{
+                margin: 0,
+                fontSize: '10.5px',
+                fontStyle: 'italic',
+                color: '#065F46',
+                fontWeight: 600,
+              }}
+            >
+              Clique no botão acima para confirmar seus dados e assinar o contrato digitalmente.
+            </p>
           </div>
         </div>
       </div>

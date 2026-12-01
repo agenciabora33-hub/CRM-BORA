@@ -42,6 +42,12 @@ import {
   QUOTE_STATUSES,
   resolvePartnerContact,
 } from '../utils/quoteLogic';
+import {
+  calculateSetupInstallments,
+  findMatchingOfficialPlan,
+  OFFICIAL_BORA_PLANS,
+  OfficialBoraPlan,
+} from '../utils/proposalLogic';
 import { exportProposalPdf } from '../utils/quotePdf';
 import { ProposalDocument } from './ProposalDocument';
 
@@ -102,6 +108,7 @@ export function QuotesView({
   const [isLeadPickerOpen, setIsLeadPickerOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [previewScale, setPreviewScale] = useState(0.85);
+  const [previewDocHeight, setPreviewDocHeight] = useState(1122);
   const [logoFailed, setLogoFailed] = useState(false);
 
   const previewViewportRef = useRef<HTMLDivElement | null>(null);
@@ -140,9 +147,36 @@ export function QuotesView({
     return () => window.removeEventListener('resize', updateScale);
   }, [mobileTab]);
 
+  useEffect(() => {
+    const docEl = pdfCaptureRef.current;
+    if (!docEl) return;
+
+    const syncHeight = () => {
+      const measured = Math.max(1122, docEl.scrollHeight || 1122);
+      setPreviewDocHeight(measured);
+    };
+    syncHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(syncHeight);
+      observer.observe(docEl);
+      return () => observer.disconnect();
+    }
+  }, [draft]);
+
   const totals = useMemo(
     () => calculateQuoteTotals(draft.items, draft.setupDiscount, draft.monthlyDiscount),
     [draft.items, draft.setupDiscount, draft.monthlyDiscount]
+  );
+
+  const setupInstallments = useMemo(
+    () => calculateSetupInstallments(totals.setupTotal),
+    [totals.setupTotal]
+  );
+
+  const matchedOfficialPlan = useMemo(
+    () => findMatchingOfficialPlan(totals.setupTotal, totals.monthlyTotal),
+    [totals.setupTotal, totals.monthlyTotal]
   );
 
   const linkedLead = useMemo(
@@ -238,6 +272,20 @@ export function QuotesView({
     updateDraft({ items: [...draft.items, ...nextItems] });
     setIsCatalogOpen(false);
     onNotify('Serviço adicionado do catálogo Bora.', 'success');
+  };
+
+  const handleApplyOfficialPlan = (plan: OfficialBoraPlan) => {
+    const nextItems = instantiateCatalogItems(plan.catalogId);
+    if (nextItems.length === 0) return;
+    updateDraft({
+      items: nextItems,
+      setupDiscount: { type: 'fixed', value: 0 },
+      monthlyDiscount: { type: 'fixed', value: 0 },
+      paymentSetupTerms: `2x de ${formatCurrencyBRL(
+        calculateSetupInstallments(plan.setupValue).entry50
+      )} (50% na aprovação e 50% na entrega)`,
+    });
+    onNotify(`${plan.optionLabel} (${plan.shortName}) aplicado ao orçamento!`, 'success');
   };
 
   const handleAddBlankItem = () => {
@@ -968,6 +1016,44 @@ export function QuotesView({
               </div>
             </div>
 
+            {/* 1-Click Official Plans Bar */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[11px] font-medium text-zinc-400">
+                Planos Oficiais Bora (1 clique para aplicar)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                {OFFICIAL_BORA_PLANS.map((plan) => {
+                  const isActive = matchedOfficialPlan?.id === plan.id;
+                  return (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      data-testid={`quote-official-plan-${plan.id}`}
+                      onClick={() => handleApplyOfficialPlan(plan)}
+                      className={`text-left rounded-lg border p-2 transition-colors cursor-pointer ${
+                        isActive
+                          ? 'border-orange-500 bg-orange-500/15 text-white'
+                          : 'border-zinc-800 bg-[#09090B] text-zinc-300 hover:border-zinc-700 hover:bg-[#18181B]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
+                        {plan.optionLabel}
+                      </div>
+                      <div className="text-xs font-bold text-zinc-100 leading-tight mt-0.5">
+                        {plan.shortName}
+                      </div>
+                      <div className="mt-1 font-mono tabular-nums text-[11px] text-zinc-200">
+                        {formatCurrencyBRL(plan.setupValue)}{' '}
+                        <span className="text-emerald-400">
+                          +{formatCurrencyBRL(plan.monthlyFee)}/m
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {isCatalogOpen && (
               <div
                 data-testid="bora-catalog-picker"
@@ -1335,7 +1421,10 @@ export function QuotesView({
             </div>
             <div className="flex items-center gap-3 font-mono tabular-nums text-xs">
               <span className="text-zinc-300">
-                Setup: <strong className="text-white">{formatCurrencyBRL(totals.setupTotal)}</strong>
+                Setup: <strong className="text-white">{formatCurrencyBRL(totals.setupTotal)}</strong>{' '}
+                <span className="text-orange-300">
+                  (2x de {formatCurrencyBRL(setupInstallments.entry50)})
+                </span>
               </span>
               {totals.monthlyTotal > 0 && (
                 <span className="text-emerald-400">
@@ -1353,7 +1442,7 @@ export function QuotesView({
             <div
               style={{
                 width: `${794 * previewScale}px`,
-                height: `${1122 * previewScale}px`,
+                height: `${previewDocHeight * previewScale}px`,
                 flexShrink: 0,
               }}
             >

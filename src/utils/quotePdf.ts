@@ -1,17 +1,80 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
+export interface RelativeRectPx {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PdfLinkPlacementMm {
+  pageNumber: number;
+  xMm: number;
+  yMm: number;
+  wMm: number;
+  hMm: number;
+}
+
+export function computePdfLinkPlacement(
+  rectPx: RelativeRectPx,
+  sourceWidthPx: number,
+  pageWidthMm: number,
+  pageHeightMm: number,
+  totalPages: number
+): PdfLinkPlacementMm | null {
+  if (sourceWidthPx <= 0 || rectPx.width <= 0 || rectPx.height <= 0 || totalPages < 1) {
+    return null;
+  }
+  const pxToMm = pageWidthMm / sourceWidthPx;
+  const xMm = Math.max(0, rectPx.x * pxToMm);
+  const totalYMm = Math.max(0, rectPx.y * pxToMm);
+  const wMm = Math.min(pageWidthMm - xMm, rectPx.width * pxToMm);
+  const rawHMm = rectPx.height * pxToMm;
+
+  const rawPage = Math.floor(totalYMm / pageHeightMm) + 1;
+  const pageNumber = Math.max(1, Math.min(totalPages, rawPage));
+  const yMm = Math.max(0, totalYMm - (pageNumber - 1) * pageHeightMm);
+  const hMm = Math.max(4, Math.min(rawHMm, pageHeightMm - yMm));
+
+  return {
+    pageNumber,
+    xMm,
+    yMm,
+    wMm,
+    hMm,
+  };
+}
+
 export async function exportProposalPdf(
   sourceElement: HTMLElement,
   filename: string
 ): Promise<void> {
+  const sourceWidthPx = sourceElement.scrollWidth || sourceElement.getBoundingClientRect().width || 794;
+  const ctaEl = sourceElement.querySelector<HTMLElement>('[data-pdf-cta-button="true"]');
+  const ctaUrl = ctaEl?.getAttribute('data-pdf-cta-url') || '';
+  let ctaRectRel: RelativeRectPx | null = null;
+
+  if (ctaEl && ctaUrl) {
+    const srcRect = sourceElement.getBoundingClientRect();
+    const btnRect = ctaEl.getBoundingClientRect();
+    if (srcRect.width > 0 && btnRect.width > 0 && btnRect.height > 0) {
+      ctaRectRel = {
+        x: btnRect.left - srcRect.left,
+        y: btnRect.top - srcRect.top,
+        width: btnRect.width,
+        height: btnRect.height,
+      };
+    }
+  }
+
   const canvas = await html2canvas(sourceElement, {
     scale: 2,
     useCORS: true,
     backgroundColor: '#ffffff',
     logging: false,
-    width: sourceElement.scrollWidth,
-    windowWidth: sourceElement.scrollWidth,
+    width: sourceWidthPx,
+    windowWidth: sourceWidthPx,
     onclone: (clonedDoc) => {
       // Remove Tailwind v4 stylesheets (which contain oklch() colors unsupported by html2canvas)
       // while preserving Google Fonts stylesheet links if present.
@@ -71,6 +134,23 @@ export async function exportProposalPdf(
       pdf.addPage();
       pdf.addImage(imgData, 'PNG', 0, positionY, imgWidthMm, imgHeightMm, undefined, 'FAST');
       heightLeft -= pageHeightMm;
+    }
+  }
+
+  if (ctaRectRel && ctaUrl) {
+    const totalPages = pdf.getNumberOfPages();
+    const placement = computePdfLinkPlacement(
+      ctaRectRel,
+      sourceWidthPx,
+      pageWidthMm,
+      pageHeightMm,
+      totalPages
+    );
+    if (placement) {
+      pdf.setPage(placement.pageNumber);
+      pdf.link(placement.xMm, placement.yMm, placement.wMm, placement.hMm, {
+        url: ctaUrl,
+      });
     }
   }
 

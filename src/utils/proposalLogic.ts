@@ -1,11 +1,95 @@
 import { ContractStatus, Lead } from '../types/crm';
 import { buildWhatsAppUrl, formatCurrencyBRL } from './crmLogic';
 
+export interface OfficialBoraPlan {
+  id: 'essencial' | 'busca-local' | 'aceleracao-maxima';
+  catalogId: string;
+  optionLabel: string;
+  shortName: string;
+  title: string;
+  fullTitle: string;
+  subtitle: string;
+  badge: string;
+  setupValue: number;
+  monthlyFee: number;
+  deliverables: string[];
+}
+
+export const OFFICIAL_BORA_PLANS: readonly OfficialBoraPlan[] = [
+  {
+    id: 'essencial',
+    catalogId: 'combo-1-essencial',
+    optionLabel: 'OPÇÃO 1',
+    shortName: 'Presença Essencial',
+    title: 'Site Institucional de Alta Conversão',
+    fullTitle: 'PRESENÇA ESSENCIAL — Site Institucional de Alta Conversão',
+    subtitle: 'Ideal para estabelecer autoridade e canal direto via WhatsApp.',
+    badge: 'Essencial',
+    setupValue: 1799,
+    monthlyFee: 247,
+    deliverables: [
+      'Hospedagem de Alta Performance: Servidor seguro e otimizado para navegação rápida',
+      'Indexação Avançada: Inclusão no Google Search, Bing e Inteligências Artificiais',
+      'Manutenção Mensal: Inclui 1 alteração de conteúdo por mês',
+    ],
+  },
+  {
+    id: 'busca-local',
+    catalogId: 'combo-2-busca-local',
+    optionLabel: 'OPÇÃO 2',
+    shortName: 'Presença + Busca Local',
+    title: 'Site + Google Meu Negócio (GMN)',
+    fullTitle: 'PRESENÇA + BUSCA LOCAL — Site + Google Meu Negócio (GMN)',
+    subtitle: 'Focado em dominar as buscas locais da sua região e atrair clientes diariamente.',
+    badge: 'Mais Escolhido',
+    setupValue: 1999,
+    monthlyFee: 697,
+    deliverables: [
+      'Tudo da Opção 1: Hospedagem completa e indexação no Google, Bing e IAs',
+      'Manutenção Ampliada: 2 alterações de conteúdo por mês no site',
+      'Otimização Completa do Perfil GMN: Configuração estratégica para topo de buscas locais',
+      'Gestão de Reputação & Conteúdo: Respostas profissionais a avaliações, 1 postagem semanal + fotos/vídeos',
+    ],
+  },
+  {
+    id: 'aceleracao-maxima',
+    catalogId: 'combo-3-aceleracao-maxima',
+    optionLabel: 'OPÇÃO 3',
+    shortName: 'Aceleração Máxima',
+    title: 'Site + GMN + Google Ads (Anúncios)',
+    fullTitle: 'ACELERAÇÃO MÁXIMA — Site + GMN + Google Ads (Anúncios)',
+    subtitle: 'Estratégia completa para colocar sua empresa no topo imediato do Google.',
+    badge: 'Escala Máxima',
+    setupValue: 2499,
+    monthlyFee: 997,
+    deliverables: [
+      'Tudo da Opção 2 com Suporte Ilimitado: Hospedagem, indexação avançada e alterações de site ilimitadas',
+      'Gestão Intensa de GMN: Otimização completa, resposta de avaliações, 2 postagens por semana + fotos/vídeos',
+      'Gestão de Anúncios Patrocinados (Google Ads): Criação e otimização de campanhas para primeiras posições',
+    ],
+  },
+] as const;
+
+export function findMatchingOfficialPlan(
+  setupValue: number,
+  monthlyFee: number
+): OfficialBoraPlan | null {
+  const setup = Math.round((Number(setupValue) || 0) * 100);
+  const monthly = Math.round((Number(monthlyFee) || 0) * 100);
+  return (
+    OFFICIAL_BORA_PLANS.find(
+      (plan) =>
+        Math.round(plan.setupValue * 100) === setup &&
+        Math.round(plan.monthlyFee * 100) === monthly
+    ) ?? null
+  );
+}
+
 export const PROPOSAL_SCOPE_OPTIONS = [
   'Criação de Site Institucional / Landing Page de Alta Conversão',
-  'Otimização e Posicionamento Google Business Profile (GBP)',
-  'SEO Local & Copywriting Estratégico',
-  'Gestão e Manutenção Mensal Contínua',
+  'Hospedagem de Alta Performance e Indexação no Google, Bing e IAs',
+  'Otimização Completa do Google Meu Negócio (GMN) + Gestão Semanal',
+  'Gestão de Anúncios Patrocinados (Google Ads)',
 ] as const;
 
 export const DEFAULT_PROPOSAL_SCOPES: string[] = [
@@ -94,6 +178,10 @@ export function buildPublicProposalUrl(leadId: string, origin?: string): string 
   return `${resolvedOrigin}/?proposta=${encodeURIComponent(leadId)}`;
 }
 
+export function buildPublicProposalApprovalUrl(leadId: string, origin?: string): string {
+  return `${buildPublicProposalUrl(leadId, origin)}&acao=aprovar`;
+}
+
 export function resolvePublicProposalIdFromLocation(
   search: string,
   pathname: string
@@ -111,6 +199,11 @@ export function resolvePublicProposalIdFromLocation(
     }
   }
   return null;
+}
+
+export function resolvePublicProposalAutoApproveFromLocation(search: string): boolean {
+  const params = new URLSearchParams(search || '');
+  return (params.get('acao') || '').trim().toLowerCase() === 'aprovar';
 }
 
 export function buildProposalWhatsAppShareUrl(

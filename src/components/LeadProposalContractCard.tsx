@@ -14,8 +14,11 @@ import {
   buildPublicProposalUrl,
   calculateSetupInstallments,
   CONTRACT_STATUS_META,
+  findMatchingOfficialPlan,
   normalizeContractStatus,
   normalizeProposalScopes,
+  OFFICIAL_BORA_PLANS,
+  OfficialBoraPlan,
   PROPOSAL_SCOPE_OPTIONS,
 } from '../utils/proposalLogic';
 
@@ -36,10 +39,23 @@ export function LeadProposalContractCard({
   const setupValue = Math.max(0, Number(draft.estimatedValue) || 0);
   const monthlyFee = Math.max(0, Number(draft.proposalMonthlyFee) || 0);
   const installments = calculateSetupInstallments(setupValue);
+  const matchedPlan = findMatchingOfficialPlan(setupValue, monthlyFee);
   const contractStatus = normalizeContractStatus(draft.contractStatus);
   const statusMeta = CONTRACT_STATUS_META[contractStatus];
   const publicUrl = buildPublicProposalUrl(draft.id);
   const whatsappShareUrl = buildProposalWhatsAppShareUrl(draft, publicUrl);
+
+  const visibleScopeChoices = Array.from(
+    new Set([...selectedScopes, ...PROPOSAL_SCOPE_OPTIONS])
+  );
+
+  const handleSelectOfficialPlan = (plan: OfficialBoraPlan) => {
+    onUpdateDraft({
+      estimatedValue: plan.setupValue,
+      proposalMonthlyFee: plan.monthlyFee,
+      proposalScopes: [...plan.deliverables],
+    });
+  };
 
   const handleToggleScope = (scope: string) => {
     const exists = selectedScopes.includes(scope);
@@ -109,16 +125,64 @@ export function LeadProposalContractCard({
         </span>
       </div>
 
+      {/* 1-Click Official Plans Selector */}
+      <div className="flex flex-col gap-1.5">
+        <span className={labelClass}>Planos Oficiais Bora (1 clique para aplicar)</span>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+          {OFFICIAL_BORA_PLANS.map((plan) => {
+            const isSelected = matchedPlan?.id === plan.id;
+            return (
+              <button
+                key={plan.id}
+                type="button"
+                data-testid={`select-official-plan-${plan.id}`}
+                onClick={() => handleSelectOfficialPlan(plan)}
+                className={`text-left rounded-lg border p-2 transition-colors cursor-pointer flex flex-col justify-between gap-1 ${
+                  isSelected
+                    ? 'border-orange-500 bg-orange-500/15 text-white'
+                    : 'border-zinc-800 bg-[#111114] text-zinc-300 hover:border-zinc-700 hover:bg-[#18181B]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
+                      {plan.optionLabel}
+                    </span>
+                    <span className="text-[10px] font-medium text-zinc-400 truncate">
+                      {plan.badge}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-zinc-100 leading-tight mt-0.5">
+                    {plan.shortName}
+                  </div>
+                  <div className="text-[10px] text-zinc-400 leading-snug line-clamp-2 mt-0.5">
+                    {plan.title}
+                  </div>
+                </div>
+                <div className="pt-1 border-t border-zinc-800/80 font-mono tabular-nums text-[11px]">
+                  <div className="font-bold text-zinc-100">
+                    {formatCurrencyBRL(plan.setupValue)}
+                  </div>
+                  <div className="text-[10px] text-emerald-400">
+                    + {formatCurrencyBRL(plan.monthlyFee)}/mês
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Scope Configuration */}
       <div className="flex flex-col gap-1.5">
-        <span className={labelClass}>Escopo do Serviço</span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          {PROPOSAL_SCOPE_OPTIONS.map((scope) => {
+        <span className={labelClass}>Escopo & Entregáveis Inclusos (editável)</span>
+        <div className="grid grid-cols-1 gap-1.5">
+          {visibleScopeChoices.map((scope) => {
             const checked = selectedScopes.includes(scope);
             return (
               <label
                 key={scope}
-                className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors select-none ${
+                className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs cursor-pointer transition-colors select-none ${
                   checked
                     ? 'border-orange-500/50 bg-orange-500/10 text-zinc-100'
                     : 'border-zinc-800 bg-[#111114] text-zinc-400 hover:text-zinc-200'
@@ -162,7 +226,7 @@ export function LeadProposalContractCard({
             id="proposal-setup-value"
             type="number"
             min="0"
-            step="100"
+            step="50"
             value={setupValue}
             onChange={(e) =>
               onUpdateDraft({
@@ -173,16 +237,15 @@ export function LeadProposalContractCard({
           />
           <p
             data-testid="proposal-installments-summary"
-            className="mt-1 text-[11px] font-mono tabular-nums text-orange-300/90"
+            className="mt-1 text-[11px] font-mono tabular-nums text-orange-300/95 leading-snug"
           >
-            Entrada 50%: {formatCurrencyBRL(installments.entry50)} | Entrega 50%:{' '}
-            {formatCurrencyBRL(installments.delivery50)}
+            2x de {formatCurrencyBRL(installments.entry50)} — 50% na aprovação e 50% na entrega
           </p>
         </div>
 
         <div>
           <label htmlFor="proposal-monthly-fee" className={labelClass}>
-            Mensalidade de Manutenção (R$)
+            Manutenção & Gestão Mensal (R$)
           </label>
           <input
             id="proposal-monthly-fee"

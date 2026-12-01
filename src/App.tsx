@@ -16,10 +16,14 @@ import { useCrmStore } from './hooks/useCrmStore';
 import { useQuotesStore } from './hooks/useQuotesStore';
 import { AppView, Lead, LeadStatus, QuoteProposal, ServiceLog } from './types/crm';
 import { generateUuid } from './utils/crmLogic';
-import { resolvePublicProposalIdFromLocation } from './utils/proposalLogic';
+import {
+  resolvePublicProposalAutoApproveFromLocation,
+  resolvePublicProposalIdFromLocation,
+} from './utils/proposalLogic';
 import {
   buildQuoteServiceLog,
   calculateQuoteTotals,
+  extractDeliverablesForLeadScopes,
   shouldAutoAdvanceLeadToProposal,
 } from './utils/quoteLogic';
 
@@ -72,6 +76,10 @@ export default function App() {
     if (typeof window === 'undefined') return null;
     return resolvePublicProposalIdFromLocation(window.location.search, window.location.pathname);
   });
+  const [autoApproveProposal, setAutoApproveProposal] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return resolvePublicProposalAutoApproveFromLocation(window.location.search);
+  });
   const [activeView, setActiveView] = useState<AppView>(resolveInitialViewFromUrl);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [quoteTargetLead, setQuoteTargetLead] = useState<Lead | null>(null);
@@ -88,6 +96,9 @@ export default function App() {
     const handlePopState = () => {
       setPublicProposalId(
         resolvePublicProposalIdFromLocation(window.location.search, window.location.pathname)
+      );
+      setAutoApproveProposal(
+        resolvePublicProposalAutoApproveFromLocation(window.location.search)
       );
     };
     window.addEventListener('popstate', handlePopState);
@@ -147,18 +158,25 @@ export default function App() {
       const quoteLog = buildQuoteServiceLog(quote, totals, settings.activeUser);
       const shouldAdvance = shouldAutoAdvanceLeadToProposal(targetLead.status);
       const nextStatus: LeadStatus = shouldAdvance ? 'Reunião / Proposta' : targetLead.status;
+      const syncedScopes = extractDeliverablesForLeadScopes(quote.items);
 
       const updatedLead: Lead = {
         ...targetLead,
         status: nextStatus,
         estimatedValue:
-          totals.opportunityValue > 0 ? totals.opportunityValue : targetLead.estimatedValue,
+          totals.setupTotal > 0 ? totals.setupTotal : targetLead.estimatedValue,
+        proposalMonthlyFee: totals.monthlyTotal,
+        ...(syncedScopes.length > 0 ? { proposalScopes: syncedScopes } : {}),
+        contractStatus:
+          !targetLead.contractStatus || targetLead.contractStatus === 'not_sent'
+            ? 'awaiting_acceptance'
+            : targetLead.contractStatus,
         serviceLogs: [quoteLog, ...(Array.isArray(targetLead.serviceLogs) ? targetLead.serviceLogs : [])],
       };
 
       const toastMsg = shouldAdvance
-        ? `PDF ${quote.code} gerado! Lead movido para "Reunião / Proposta" com histórico e valor atualizados.`
-        : `PDF ${quote.code} gerado e registrado no histórico de ${targetLead.companyName}!`;
+        ? `PDF ${quote.code} gerado! Lead movido para "Reunião / Proposta" com escopo e valores sincronizados.`
+        : `PDF ${quote.code} gerado e sincronizado no card de ${targetLead.companyName}!`;
 
       updateLead(updatedLead, toastMsg);
     },
@@ -186,6 +204,15 @@ export default function App() {
       const updatedLead: Lead = {
         ...target,
         status: 'Reunião / Proposta',
+        ...(typeof contract.setupValue === 'number' && contract.setupValue > 0
+          ? { estimatedValue: contract.setupValue }
+          : {}),
+        ...(typeof contract.monthlyFee === 'number'
+          ? { proposalMonthlyFee: contract.monthlyFee }
+          : {}),
+        ...(Array.isArray(contract.proposalScopes) && contract.proposalScopes.length > 0
+          ? { proposalScopes: contract.proposalScopes }
+          : {}),
         contractStatus: 'contract_generated',
         contractUrl: contract.shortLink,
         contractDocumentId: contract.documentId,
@@ -210,6 +237,7 @@ export default function App() {
           lead={publicTargetLead}
           isLoadingRemote={isSyncing}
           logoUrl={settings.logoUrl}
+          autoOpenQualification={autoApproveProposal}
           onContractGenerated={handlePublicContractGenerated}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />

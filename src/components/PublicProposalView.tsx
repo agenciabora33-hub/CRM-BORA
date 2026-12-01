@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   CheckCircle2,
   Eye,
   FileSignature,
@@ -21,9 +22,12 @@ import {
 } from '../utils/crmLogic';
 import {
   calculateSetupInstallments,
+  findMatchingOfficialPlan,
   formatCpfCnpjMask,
   normalizeContractStatus,
   normalizeProposalScopes,
+  OFFICIAL_BORA_PLANS,
+  OfficialBoraPlan,
   validateFiscalQualification,
 } from '../utils/proposalLogic';
 import { BORA_PARTNERS } from '../utils/quoteLogic';
@@ -35,12 +39,16 @@ export interface ContractAcceptedPayload {
   clientAddress: string;
   documentId: string;
   shortLink: string;
+  setupValue?: number;
+  monthlyFee?: number;
+  proposalScopes?: string[];
 }
 
 interface PublicProposalViewProps {
   lead: Lead | null;
   isLoadingRemote: boolean;
   logoUrl: string;
+  autoOpenQualification?: boolean;
   onContractGenerated: (lead: Lead, contract: ContractAcceptedPayload) => void;
 }
 
@@ -54,10 +62,26 @@ interface AutentiqueApiResponse {
   missingToken?: boolean;
 }
 
+function renderDeliverableLabel(raw: string) {
+  const colonIdx = raw.indexOf(':');
+  if (colonIdx > 0 && colonIdx < 48) {
+    const title = raw.slice(0, colonIdx + 1);
+    const desc = raw.slice(colonIdx + 1).trim();
+    return (
+      <>
+        <strong className="font-semibold text-slate-900">{title}</strong>{' '}
+        <span className="text-slate-600">{desc}</span>
+      </>
+    );
+  }
+  return <span className="font-medium text-slate-900">{raw}</span>;
+}
+
 export function PublicProposalView({
   lead,
   isLoadingRemote,
   logoUrl,
+  autoOpenQualification = false,
   onContractGenerated,
 }: PublicProposalViewProps) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -70,6 +94,8 @@ export function PublicProposalView({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [generatedResult, setGeneratedResult] = useState<ContractAcceptedPayload | null>(null);
+  const [selectedPlanOverride, setSelectedPlanOverride] = useState<OfficialBoraPlan | null>(null);
+  const hasAutoOpenedRef = useRef(false);
 
   const resolvedLogoUrl = (logoUrl || '').trim() || '/logo.jpg';
 
@@ -84,6 +110,19 @@ export function PublicProposalView({
     setClientEmail((prev) => prev || lead.clientEmail || '');
     setClientAddress((prev) => prev || lead.clientAddress || '');
   }, [lead]);
+
+  useEffect(() => {
+    if (
+      autoOpenQualification &&
+      lead &&
+      !hasAutoOpenedRef.current &&
+      !lead.contractUrl &&
+      !generatedResult
+    ) {
+      hasAutoOpenedRef.current = true;
+      setIsModalOpen(true);
+    }
+  }, [autoOpenQualification, lead, generatedResult]);
 
   // Loading state when opened from a clean browser before Google Sheets sync resolves
   if (!lead && isLoadingRemote) {
@@ -164,9 +203,16 @@ export function PublicProposalView({
     );
   }
 
-  const scopes = normalizeProposalScopes(lead.proposalScopes);
-  const setupValue = Math.max(0, Number(lead.estimatedValue) || 0);
-  const monthlyFee = Math.max(0, Number(lead.proposalMonthlyFee) || 0);
+  const scopes = selectedPlanOverride
+    ? [...selectedPlanOverride.deliverables]
+    : normalizeProposalScopes(lead.proposalScopes);
+  const setupValue = selectedPlanOverride
+    ? selectedPlanOverride.setupValue
+    : Math.max(0, Number(lead.estimatedValue) || 0);
+  const monthlyFee = selectedPlanOverride
+    ? selectedPlanOverride.monthlyFee
+    : Math.max(0, Number(lead.proposalMonthlyFee) || 0);
+  const matchedPlan = findMatchingOfficialPlan(setupValue, monthlyFee);
   const installments = calculateSetupInstallments(setupValue);
   const prototypeLink = normalizeExternalUrl(lead.prototypeUrl || '');
   const diagnosticLabel = normalizeDiagnosticDisplay(lead.websiteOrSocial || '');
@@ -236,6 +282,9 @@ export function PublicProposalView({
         clientAddress: clientAddress.trim(),
         documentId: json.documentId,
         shortLink: json.shortLink,
+        setupValue,
+        monthlyFee,
+        proposalScopes: scopes,
       };
 
       onContractGenerated(lead, resultPayload);
@@ -419,12 +468,15 @@ export function PublicProposalView({
             </div>
 
             <div className="lg:col-span-4 rounded-xl bg-slate-800/70 border border-slate-700 p-4 flex flex-col gap-1">
-              <span className="text-xs text-slate-400">Investimento de Implantação (Setup)</span>
+              <span className="text-xs text-slate-400">Investimento Único (Setup)</span>
               <span className="font-mono tabular-nums text-2xl sm:text-3xl font-bold text-white">
                 {formatCurrencyBRL(setupValue)}
               </span>
-              <span className="text-xs font-mono tabular-nums text-orange-300">
-                50% Entrada ({formatCurrencyBRL(installments.entry50)}) + 50% Entrega ({formatCurrencyBRL(installments.delivery50)})
+              <span className="text-xs font-mono tabular-nums font-semibold text-orange-300">
+                2x de {formatCurrencyBRL(installments.entry50)}
+              </span>
+              <span className="text-[11px] text-slate-300">
+                50% na aprovação • 50% na entrega
               </span>
             </div>
           </div>
@@ -464,6 +516,107 @@ export function PublicProposalView({
           </div>
         </section>
 
+        {/* Official Plans Selector / Comparison */}
+        {!showSuccessScreen && (
+          <section aria-label="Planos Oficiais Bora Digital Strategy" className="flex flex-col gap-4">
+            <div className="space-y-1">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                Opções de Planos Bora Digital Strategy
+              </h2>
+              <p className="text-sm text-slate-600">
+                Você pode seguir com o plano recomendado para {lead.companyName} ou alternar entre os 3 formatos oficiais abaixo antes de gerar o contrato.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+              {OFFICIAL_BORA_PLANS.map((plan) => {
+                const isActive = matchedPlan?.id === plan.id;
+                const planSplit = calculateSetupInstallments(plan.setupValue);
+                return (
+                  <div
+                    key={plan.id}
+                    data-testid={`public-plan-card-${plan.id}`}
+                    className={`rounded-2xl border bg-white p-5 flex flex-col justify-between gap-4 transition-colors ${
+                      isActive
+                        ? 'border-[#F97316] ring-2 ring-[#F97316]/20'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
+                          {plan.optionLabel} · {plan.shortName}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                            isActive
+                              ? 'bg-orange-100 text-orange-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {isActive ? 'Selecionado' : plan.badge}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-display text-base font-bold text-slate-900 leading-snug">
+                          {plan.title}
+                        </h3>
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          {plan.subtitle}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Setup Inicial
+                          </span>
+                          <span className="font-mono tabular-nums text-lg font-bold text-slate-900">
+                            {formatCurrencyBRL(plan.setupValue)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-mono tabular-nums text-orange-700 font-semibold">
+                          2x de {formatCurrencyBRL(planSplit.entry50)} (50% aprov. + 50% entrega)
+                        </div>
+                        <div className="pt-1.5 border-t border-slate-200 flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            Manutenção & Gestão
+                          </span>
+                          <span className="font-mono tabular-nums text-sm font-bold text-emerald-700">
+                            {formatCurrencyBRL(plan.monthlyFee)}/mês
+                          </span>
+                        </div>
+                      </div>
+
+                      <ul className="space-y-1.5 text-xs">
+                        {plan.deliverables.map((del) => (
+                          <li key={del} className="flex items-start gap-2">
+                            <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span className="leading-snug">{renderDeliverableLabel(del)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPlanOverride(plan)}
+                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#0F172A] text-white'
+                          : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      {isActive ? '✓ Plano Selecionado na Proposta' : `Selecionar ${plan.optionLabel}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Scope Section */}
         <section id="escopo" className="flex flex-col gap-5">
           <div className="space-y-1">
@@ -471,18 +624,23 @@ export function PublicProposalView({
               Escopo dos Serviços Contratados
             </h2>
             <p className="text-sm text-slate-600">
-              Entregáveis técnicos incluídos na implantação do projeto digital de {lead.companyName}.
+              {matchedPlan
+                ? `${matchedPlan.optionLabel} · ${matchedPlan.fullTitle} — ${matchedPlan.subtitle}`
+                : `Entregáveis técnicos incluídos na implantação do projeto digital de ${lead.companyName}.`}
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
             {scopes.map((item, idx) => (
-              <div key={item} className="p-5 flex items-start gap-4">
-                <span className="font-mono tabular-nums text-sm font-bold text-[#F97316] shrink-0 pt-0.5">
-                  {String(idx + 1).padStart(2, '0')}.
+              <div key={item} className="p-5 flex items-start gap-3.5">
+                <span className="font-mono tabular-nums text-sm font-bold text-emerald-600 shrink-0 pt-0.5">
+                  ✔
                 </span>
-                <div className="space-y-1">
-                  <h3 className="font-display text-base font-semibold text-slate-900">{item}</h3>
+                <div className="text-sm leading-relaxed">
+                  <span className="font-mono text-xs text-slate-400 mr-2">
+                    {String(idx + 1).padStart(2, '0')}.
+                  </span>
+                  {renderDeliverableLabel(item)}
                 </div>
               </div>
             ))}
@@ -532,47 +690,58 @@ export function PublicProposalView({
               Investimento & Condições de Pagamento
             </h2>
             <p className="text-sm text-slate-600">
-              Valores transparentes com divisão equilibrada entre entrada e entrega final publicada.
+              Valores transparentes com divisão equilibrada entre aprovação da proposta e entrega publicada.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-            <div className="md:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between gap-5">
-              <div className="space-y-1">
-                <span className="text-xs font-semibold text-slate-500">
-                  Implementação & Setup Inicial
+            <div className="md:col-span-7 rounded-2xl border-2 border-slate-900 bg-white p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Investimento Único (Setup)
                 </span>
-                <div className="font-mono tabular-nums text-3xl font-bold text-slate-900">
+                <div className="font-mono tabular-nums text-3xl sm:text-4xl font-bold text-slate-900">
                   {formatCurrencyBRL(setupValue)}
+                </div>
+                <div
+                  data-testid="public-setup-split-box"
+                  className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-3 flex flex-col gap-0.5"
+                >
+                  <span className="font-mono tabular-nums text-base sm:text-lg font-bold text-orange-700">
+                    2x de {formatCurrencyBRL(installments.entry50)}
+                  </span>
+                  <span className="text-xs font-medium text-slate-700">
+                    50% na aprovação da proposta • 50% na entrega do projeto
+                  </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-4">
                 <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
-                  <span className="block text-xs text-slate-500">1ª Parcela · Entrada (50%)</span>
+                  <span className="block text-xs text-slate-500">1ª Parcela · Aprovação (50%)</span>
                   <span className="font-mono tabular-nums text-lg font-bold text-slate-900 mt-0.5 block">
                     {formatCurrencyBRL(installments.entry50)}
                   </span>
-                  <span className="text-xs text-slate-600">Na assinatura do contrato</span>
+                  <span className="text-xs text-slate-600">Na aprovação / assinatura do contrato</span>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
                   <span className="block text-xs text-slate-500">2ª Parcela · Entrega (50%)</span>
                   <span className="font-mono tabular-nums text-lg font-bold text-slate-900 mt-0.5 block">
                     {formatCurrencyBRL(installments.delivery50)}
                   </span>
-                  <span className="text-xs text-slate-600">Na publicação do projeto</span>
+                  <span className="text-xs text-slate-600">Na entrega / publicação do projeto</span>
                 </div>
               </div>
             </div>
 
             <div className="md:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 flex flex-col justify-between gap-4">
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-slate-500">
-                  Manutenção & Acompanhamento Mensal
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Manutenção & Gestão Mensal
                 </span>
                 {monthlyFee > 0 ? (
                   <>
-                    <div className="font-mono tabular-nums text-3xl font-bold text-emerald-700">
+                    <div className="font-mono tabular-nums text-3xl font-bold text-emerald-700 pt-1">
                       {formatCurrencyBRL(monthlyFee)}
                       <span className="text-sm font-normal text-slate-500">/mês</span>
                     </div>

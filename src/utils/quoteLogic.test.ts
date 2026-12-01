@@ -9,6 +9,7 @@ import {
   calculateQuoteTotals,
   createBlankQuote,
   createDraftQuoteFromLead,
+  extractDeliverablesForLeadScopes,
   formatValidityLabel,
   generateQuoteCode,
   instantiateCatalogItems,
@@ -16,8 +17,20 @@ import {
   shouldAutoAdvanceLeadToProposal,
 } from './quoteLogic';
 
-test('BORA_SERVICE_CATALOG includes all 10 official Bora services and combos', () => {
+test('BORA_SERVICE_CATALOG includes all 10 official Bora services and the 3 official combos', () => {
   assert.equal(BORA_SERVICE_CATALOG.length, 10);
+
+  const c1 = calculateQuoteTotals(instantiateCatalogItems('combo-1-essencial'));
+  assert.equal(c1.setupTotal, 1799);
+  assert.equal(c1.monthlyTotal, 247);
+
+  const c2 = calculateQuoteTotals(instantiateCatalogItems('combo-2-busca-local'));
+  assert.equal(c2.setupTotal, 1999);
+  assert.equal(c2.monthlyTotal, 697);
+
+  const c3 = calculateQuoteTotals(instantiateCatalogItems('combo-3-aceleracao-maxima'));
+  assert.equal(c3.setupTotal, 2499);
+  assert.equal(c3.monthlyTotal, 997);
 });
 
 test('resolvePartnerContact returns exact phones for Cláudio and Elizandra', () => {
@@ -73,7 +86,7 @@ test('calculateQuoteTotals separates setup, monthly, bonus, and applies fixed/pe
   assert.equal(totalsOverDiscount.monthlyTotal, 0);
 });
 
-test('createDraftQuoteFromLead pre-fills lead identity, segment, and diagnostic', () => {
+test('createDraftQuoteFromLead pre-fills lead identity, segment, diagnostic, and matches official plans', () => {
   const lead: Lead = {
     id: 'lead-123',
     createdAt: '2026-05-01T10:00:00.000Z',
@@ -91,7 +104,8 @@ test('createDraftQuoteFromLead pre-fills lead identity, segment, and diagnostic'
     niche: 'Clínica',
     status: 'Agendados',
     callCount: 2,
-    estimatedValue: 0,
+    estimatedValue: 1799,
+    proposalMonthlyFee: 247,
     nextFollowUp: '2026-05-12',
     notes: 'Interesse em site + Google Maps',
   };
@@ -104,6 +118,14 @@ test('createDraftQuoteFromLead pre-fills lead identity, segment, and diagnostic'
   assert.equal(quote.clientSegment, 'Clínica');
   assert.match(quote.diagnosticObjective, /Sem Site, GBP Desatualizado/);
   assert.match(quote.diagnosticObjective, /Interesse em site \+ Google Maps/);
+
+  const totals = calculateQuoteTotals(quote.items);
+  assert.equal(totals.setupTotal, 1799);
+  assert.equal(totals.monthlyTotal, 247);
+
+  const deliverables = extractDeliverablesForLeadScopes(quote.items);
+  assert.ok(deliverables.length >= 3);
+  assert.ok(deliverables.some((d) => d.includes('PRESENÇA ESSENCIAL')));
 });
 
 test('buildQuoteFilename sanitizes accents and spaces cleanly', () => {
@@ -114,7 +136,7 @@ test('buildQuoteFilename sanitizes accents and spaces cleanly', () => {
   assert.equal(buildQuoteFilename(''), 'Proposta-Bora-Digital-Cliente.pdf');
 });
 
-test('buildQuoteWhatsAppUrl formats executive summary, phone normalization, and partner signature', () => {
+test('buildQuoteWhatsAppUrl formats executive summary with 2x setup split, phone normalization, and partner signature', () => {
   const quote = createBlankQuote([], 'Elis', new Date(2026, 4, 10));
   quote.clientCompany = 'Odonto Prime';
   quote.clientContact = 'Dr. Lucas';
@@ -129,6 +151,7 @@ test('buildQuoteWhatsAppUrl formats executive summary, phone normalization, and 
   assert.match(decoded, /Odonto Prime/);
   assert.match(decoded, /BDS-20260510-01/);
   assert.match(decoded, /Total Setup/);
+  assert.match(decoded, /2x de R\$\s?999,50/);
   assert.match(decoded, /Total Mensal/);
   assert.match(decoded, /Elizandra/);
   assert.match(decoded, /\(54\) 99183-9276/);

@@ -14,6 +14,7 @@ import {
   getTodayIsoDate,
   normalizeDiagnosticDisplay,
 } from './crmLogic';
+import { findMatchingOfficialPlan } from './proposalLogic';
 
 export interface BoraPartnerContact {
   id: 'claudio' | 'elizandra';
@@ -80,27 +81,28 @@ export const BORA_SERVICE_CATALOG: readonly BoraCatalogEntry[] = [
   {
     id: 'combo-1-essencial',
     category: 'combo',
-    name: 'Opção 1 • Presença Essencial',
+    name: 'Opção 1 • Presença Essencial — Site Institucional de Alta Conversão',
     summaryPrice: 'Setup R$ 1.799 + R$ 247/mês',
     items: [
       {
-        badge: 'Pacote Essencial',
-        title: 'Site Profissional de Alta Conversão + Estrutura Base',
+        badge: 'Opção 1 · Essencial',
+        title: 'PRESENÇA ESSENCIAL — Site Institucional de Alta Conversão',
         deliverables: [
-          'Design exclusivo focado em conversão no WhatsApp e telefone',
-          'Otimização mobile-first e carregamento ultrarrápido',
-          'Configuração técnica inicial de SEO e rastreamento (GA4/Tag)',
+          'Ideal para estabelecer autoridade e canal direto via WhatsApp',
+          'Hospedagem de Alta Performance: Servidor seguro e otimizado para navegação rápida',
+          'Indexação Avançada: Inclusão no Google Search, Bing e Inteligências Artificiais',
         ].join('\n'),
         billingType: 'setup',
         quantity: 1,
         unitPrice: 1799,
       },
       {
-        badge: 'Recorrência',
-        title: 'Hospedagem de Alta Performance + Manutenção Contínua',
+        badge: 'Manutenção Mensal',
+        title: 'Hospedagem de Alta Performance + Manutenção Mensal (1 alteração/mês)',
         deliverables: [
-          'Servidor cloud de alta velocidade, SSL e backups automáticos',
-          'Atualizações de segurança, monitoramento de uptime e suporte mensal',
+          'Hospedagem de Alta Performance: Servidor seguro e otimizado para navegação rápida',
+          'Indexação Avançada: Inclusão no Google Search, Bing e Inteligências Artificiais',
+          'Manutenção Mensal: Inclui 1 alteração de conteúdo por mês',
         ].join('\n'),
         billingType: 'monthly',
         quantity: 1,
@@ -111,28 +113,28 @@ export const BORA_SERVICE_CATALOG: readonly BoraCatalogEntry[] = [
   {
     id: 'combo-2-busca-local',
     category: 'combo',
-    name: 'Opção 2 • Presença + Busca Local',
+    name: 'Opção 2 • Presença + Busca Local — Site + Google Meu Negócio (GMN)',
     summaryPrice: 'Setup R$ 1.999 + R$ 697/mês',
     items: [
       {
-        badge: 'Mais Escolhido',
-        title: 'Site Alta Conversão + Otimização Google Meu Negócio (Setup)',
+        badge: 'Opção 2 · Mais Escolhido',
+        title: 'PRESENÇA + BUSCA LOCAL — Site + Google Meu Negócio (GMN)',
         deliverables: [
-          'Site profissional com copywriting estratégico e botões diretos de WhatsApp',
-          'Reestruturação completa do Perfil da Empresa no Google (GBP/Maps)',
-          'Otimização técnica SEO Local & SXO para buscas regionais',
+          'Focado em dominar as buscas locais da sua região e atrair clientes diariamente',
+          'Tudo da Opção 1: Hospedagem completa e indexação no Google, Bing e IAs',
+          'Otimização Completa do Perfil GMN: Configuração estratégica para topo de buscas locais',
         ].join('\n'),
         billingType: 'setup',
         quantity: 1,
         unitPrice: 1999,
       },
       {
-        badge: 'Recorrência Local',
-        title: 'Gestão Mensal Google Meu Negócio + Hospedagem & Suporte',
+        badge: 'Manutenção & GMN',
+        title: 'Manutenção Ampliada (2 alt./mês) + Gestão de Reputação & Conteúdo GMN',
         deliverables: [
-          'Postagens semanais, atualização de fotos, serviços e palavras-chave no Maps',
-          'Gestão de avaliações e relatório mensal de ligações e rotas geradas',
-          'Hospedagem cloud de alta performance e manutenção inclusas',
+          'Manutenção Ampliada: 2 alterações de conteúdo por mês no site',
+          'Otimização Completa do Perfil GMN: Configuração estratégica para topo de buscas locais',
+          'Gestão de Reputação & Conteúdo: Respostas profissionais a avaliações, 1 postagem semanal + fotos/vídeos',
         ].join('\n'),
         billingType: 'monthly',
         quantity: 1,
@@ -143,28 +145,28 @@ export const BORA_SERVICE_CATALOG: readonly BoraCatalogEntry[] = [
   {
     id: 'combo-3-aceleracao-maxima',
     category: 'combo',
-    name: 'Opção 3 • Aceleração Máxima',
+    name: 'Opção 3 • Aceleração Máxima — Site + GMN + Google Ads (Anúncios)',
     summaryPrice: 'Setup R$ 2.499 + R$ 997/mês',
     items: [
       {
-        badge: 'Escala Completa',
-        title: 'Ecossistema Digital Completo (Site + SEO/GEO + Setup Google Ads)',
+        badge: 'Opção 3 · Aceleração',
+        title: 'ACELERAÇÃO MÁXIMA — Site + GMN + Google Ads (Anúncios)',
         deliverables: [
-          'Site institucional + Landing Page dedicada para campanhas de Google Ads',
-          'Estruturação técnica SEO, SXO & GEO (otimização para buscas com IA)',
-          'Setup completo de Google Ads, Pixel, GA4 e rastreamento de conversões',
+          'Estratégia completa para colocar sua empresa no topo imediato do Google',
+          'Tudo da Opção 2 com Suporte Ilimitado: Hospedagem, indexação avançada e alterações de site ilimitadas',
+          'Estruturação completa de Site, GMN e campanhas de Google Ads para primeiras posições',
         ].join('\n'),
         billingType: 'setup',
         quantity: 1,
         unitPrice: 2499,
       },
       {
-        badge: 'Growth Mensal',
-        title: 'Gestão Mensal Google Ads + GBP + Hospedagem Performance',
+        badge: 'Gestão Completa',
+        title: 'Suporte Ilimitado + Gestão Intensa de GMN + Gestão de Google Ads',
         deliverables: [
-          'Otimização contínua de campanhas de pesquisa local no Google Ads',
-          'Gestão ativa do Google Meu Negócio e melhoria contínua de conversão',
-          'Hospedagem dedicada, manutenção técnica e reunião mensal de resultados',
+          'Tudo da Opção 2 com Suporte Ilimitado: Hospedagem, indexação avançada e alterações de site ilimitadas',
+          'Gestão Intensa de GMN: Otimização completa, resposta de avaliações, 2 postagens por semana + fotos/vídeos',
+          'Gestão de Anúncios Patrocinados (Google Ads): Criação e otimização de campanhas para primeiras posições',
         ].join('\n'),
         billingType: 'monthly',
         quantity: 1,
@@ -494,7 +496,7 @@ export function createBlankQuote(
     items: instantiateCatalogItems('combo-2-busca-local'),
     setupDiscount: { type: 'fixed', value: 0 },
     monthlyDiscount: { type: 'fixed', value: 0 },
-    paymentSetupTerms: '50% na aprovação da proposta + 50% na entrega publicada',
+    paymentSetupTerms: '2x sem juros (50% na aprovação e 50% na entrega)',
     paymentMonthlyTerms: 'Faturamento mensal via PIX ou Boleto (após ativação)',
     deliveryDeadline: '7 a 12 dias úteis após o envio do briefing e materiais',
     adBudgetNote:
@@ -511,6 +513,25 @@ export function createDraftQuoteFromLead(
   referenceDate: Date = new Date()
 ): QuoteProposal {
   const base = createBlankQuote(existingQuotes, author, referenceDate);
+  const leadSetup = Math.max(0, Number(lead.estimatedValue) || 0);
+  const leadMonthly = Math.max(0, Number(lead.proposalMonthlyFee) || 0);
+  const matchedPlan = findMatchingOfficialPlan(leadSetup, leadMonthly);
+
+  let items = base.items;
+  if (matchedPlan) {
+    items = instantiateCatalogItems(matchedPlan.catalogId);
+  } else if (leadSetup > 0 || leadMonthly > 0) {
+    items = base.items.map((item) => {
+      if (item.billingType === 'setup' && leadSetup > 0) {
+        return { ...item, unitPrice: leadSetup };
+      }
+      if (item.billingType === 'monthly' && leadMonthly > 0) {
+        return { ...item, unitPrice: leadMonthly };
+      }
+      return item;
+    });
+  }
+
   return {
     ...base,
     leadId: lead.id,
@@ -520,6 +541,7 @@ export function createDraftQuoteFromLead(
     clientLocation: 'Caxias do Sul / Região',
     clientSegment: lead.niche || '',
     diagnosticObjective: buildLeadDiagnosticObjective(lead),
+    items,
   };
 }
 
@@ -565,7 +587,10 @@ export function buildQuoteWhatsAppUrl(
     if (totals.setupDiscountAmount > 0) {
       lines.push(`  Desconto aplicado: -${formatCurrencyBRL(totals.setupDiscountAmount)}`);
     }
-    lines.push(`*Total Setup:* ${formatCurrencyBRL(totals.setupTotal)}`);
+    const halfSetup = Math.round(totals.setupTotal * 50) / 100;
+    lines.push(
+      `*Total Setup:* ${formatCurrencyBRL(totals.setupTotal)} (2x de ${formatCurrencyBRL(halfSetup)} — 50% na aprovação e 50% na entrega)`
+    );
     lines.push('');
   }
 
@@ -650,6 +675,30 @@ export function buildQuoteServiceLog(
     scheduledBadge: `📄 Orçamento ${quote.code}`,
     content,
   };
+}
+
+export function extractDeliverablesForLeadScopes(items: QuoteItem[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of items) {
+    const title = item.title.trim();
+    if (title && !seen.has(title)) {
+      seen.add(title);
+      result.push(title);
+    }
+    const lines = (item.deliverables || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of lines) {
+      if (!seen.has(line)) {
+        seen.add(line);
+        result.push(line);
+      }
+    }
+  }
+  return result.slice(0, 12);
 }
 
 export function shouldAutoAdvanceLeadToProposal(status: Lead['status']): boolean {
