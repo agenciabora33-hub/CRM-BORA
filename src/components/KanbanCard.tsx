@@ -1,4 +1,4 @@
-import { MessageCircle, Phone } from 'lucide-react';
+import { Clock, MessageCircle, Phone } from 'lucide-react';
 import { Lead } from '../types/crm';
 import {
   buildWhatsAppUrl,
@@ -6,6 +6,7 @@ import {
   formatCurrencyBRL,
   getCallReturnBadge,
   getCardPrimaryStatusBadge,
+  getLastContactInfo,
   getOwnerInitial,
   normalizeDiagnosticDisplay,
 } from '../utils/crmLogic';
@@ -25,6 +26,7 @@ export function KanbanCard({
 }: KanbanCardProps) {
   const primaryBadge = getCardPrimaryStatusBadge(lead);
   const callReturnBadge = getCallReturnBadge(lead);
+  const lastContact = getLastContactInfo(lead);
   const whatsappUrl = buildWhatsAppUrl(lead.phone);
   const ownerInitial = getOwnerInitial(lead.owner);
   const subline = formatCompactLeadSubline(lead);
@@ -104,7 +106,37 @@ export function KanbanCard({
         </p>
       )}
 
-      {/* Linha 5: Rodapé Limpo (Telefone + WhatsApp | Valor apenas se > 0) */}
+      {/* Linha 5: Último Contato (Data, Hora e Sócio) */}
+      {lastContact ? (
+        <div
+          data-testid={`kanban-card-last-contact-${lead.id}`}
+          title={`Último contato: ${lastContact.fullDateLabel}${lastContact.timeLabel ? ` às ${lastContact.timeLabel}` : ''} por ${lastContact.author}${lastContact.contactType ? ` (${lastContact.contactType})` : ''}`}
+          className="flex items-center gap-1 text-[11px] text-zinc-400 min-w-0"
+        >
+          <Clock className="h-3 w-3 shrink-0 text-zinc-500" aria-hidden="true" />
+          <span className="truncate text-zinc-500">Últ. contato:</span>
+          <span className="shrink-0 font-mono tabular-nums text-zinc-300">
+            {lastContact.dateLabel}
+            {lastContact.timeLabel ? ` ${lastContact.timeLabel}` : ''}
+          </span>
+          <span className="text-zinc-600 shrink-0" aria-hidden="true">
+            •
+          </span>
+          <span className="shrink-0 font-medium text-zinc-200 max-w-[84px] truncate">
+            {lastContact.author}
+          </span>
+        </div>
+      ) : (
+        <div
+          data-testid={`kanban-card-last-contact-${lead.id}`}
+          className="flex items-center gap-1 text-[11px] text-zinc-500/80 min-w-0"
+        >
+          <Clock className="h-3 w-3 shrink-0 text-zinc-600" aria-hidden="true" />
+          <span className="truncate">Sem contato registrado</span>
+        </div>
+      )}
+
+      {/* Linha 6: Rodapé Limpo (Telefone + WhatsApp | Valor apenas se > 0) */}
       <div className="pt-1.5 mt-0.5 border-t border-zinc-800/70 flex items-center justify-between gap-2 min-w-0">
         <div className="relative z-10 flex items-center gap-1.5 shrink-0">
           <button

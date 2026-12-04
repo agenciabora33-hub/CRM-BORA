@@ -1244,6 +1244,113 @@ export function getCallReturnBadge(
   };
 }
 
+export interface LastContactInfo {
+  dateLabel: string;
+  fullDateLabel: string;
+  timeLabel: string;
+  author: string;
+  contactType?: ServiceLog['contactType'];
+  compactLabel: string;
+}
+
+interface ParsedLogTimestamp {
+  epochMs: number | null;
+  dateLabel: string;
+  fullDateLabel: string;
+  timeLabel: string;
+}
+
+function parseServiceLogTimestamp(raw: string): ParsedLogTimestamp {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) {
+    return { epochMs: null, dateLabel: '', fullDateLabel: '', timeLabel: '' };
+  }
+
+  // Matches "DD/MM/YYYY HH:mm", "DD/MM/YYYY, HH:mm:ss", or "DD/MM/YYYY"
+  const brMatch = trimmed.match(
+    /^(\d{2})\/(\d{2})\/(\d{4})(?:[,\s]+(\d{2}):(\d{2})(?::(\d{2}))?)?/
+  );
+  if (brMatch) {
+    const day = brMatch[1];
+    const month = brMatch[2];
+    const year = brMatch[3];
+    const hour = brMatch[4] ?? '';
+    const minute = brMatch[5] ?? '';
+    const second = brMatch[6] ?? '00';
+    const dt = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      hour ? Number(hour) : 0,
+      minute ? Number(minute) : 0,
+      Number(second)
+    );
+    const epochMs = Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    return {
+      epochMs,
+      dateLabel: `${day}/${month}`,
+      fullDateLabel: `${day}/${month}/${year}`,
+      timeLabel: hour && minute ? `${hour}:${minute}` : '',
+    };
+  }
+
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    const day = String(parsed.getDate()).padStart(2, '0');
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const year = String(parsed.getFullYear());
+    const hour = String(parsed.getHours()).padStart(2, '0');
+    const minute = String(parsed.getMinutes()).padStart(2, '0');
+    return {
+      epochMs: parsed.getTime(),
+      dateLabel: `${day}/${month}`,
+      fullDateLabel: `${day}/${month}/${year}`,
+      timeLabel: `${hour}:${minute}`,
+    };
+  }
+
+  return {
+    epochMs: null,
+    dateLabel: trimmed.slice(0, 10),
+    fullDateLabel: trimmed,
+    timeLabel: '',
+  };
+}
+
+export function getLastContactInfo(lead: Lead): LastContactInfo | null {
+  const logs = Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [];
+  if (logs.length === 0) return null;
+
+  let latestLog = logs[0];
+  let latestParsed = parseServiceLogTimestamp(latestLog.timestamp);
+
+  for (let i = 1; i < logs.length; i += 1) {
+    const candidate = logs[i];
+    const candidateParsed = parseServiceLogTimestamp(candidate.timestamp);
+    if (
+      candidateParsed.epochMs !== null &&
+      (latestParsed.epochMs === null || candidateParsed.epochMs > latestParsed.epochMs)
+    ) {
+      latestLog = candidate;
+      latestParsed = candidateParsed;
+    }
+  }
+
+  const author = (latestLog.author || lead.owner || 'Não informado').trim();
+  const datePart = latestParsed.dateLabel || '—';
+  const timePart = latestParsed.timeLabel ? ` ${latestParsed.timeLabel}` : '';
+  const compactLabel = `${datePart}${timePart} • ${author}`;
+
+  return {
+    dateLabel: datePart,
+    fullDateLabel: latestParsed.fullDateLabel || datePart,
+    timeLabel: latestParsed.timeLabel,
+    author,
+    contactType: latestLog.contactType,
+    compactLabel,
+  };
+}
+
 export function normalizeLead(raw: unknown, fallbackOwner: string = 'Cláudio'): Lead {
   if (!raw || typeof raw !== 'object') {
     return normalizeLeadFromRemote({}, fallbackOwner);

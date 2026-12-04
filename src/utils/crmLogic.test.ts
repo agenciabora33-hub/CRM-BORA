@@ -22,6 +22,7 @@ import {
   getCardPrimaryStatusBadge,
   getFollowUpAlerts,
   getFollowUpUrgency,
+  getLastContactInfo,
   getMeetingRadarSummary,
   getNextPrototypeStatus,
   getOwnerInitial,
@@ -899,5 +900,69 @@ test('unified agenda includes meetings, nextCallDate callbacks, and non-meeting 
   assert.equal(merged[0].nextCallTime, '09:00');
   assert.equal(merged[0].nextCallNote, 'Decisor estava em obra, ligar cedo');
 });
+
+test('getLastContactInfo extracts date, time, and partner from the latest contact log', () => {
+  assert.equal(getLastContactInfo({ ...sampleLeads[0], serviceLogs: [] }), null);
+
+  const leadWithOrderedLogs: Lead = {
+    ...sampleLeads[0],
+    owner: 'Cláudio',
+    serviceLogs: [
+      {
+        id: 'l-newest',
+        timestamp: '04/12/2026 10:35',
+        author: 'Elis',
+        contactType: 'WhatsApp',
+        content: 'Enviado portfólio atualizado',
+      },
+      {
+        id: 'l-older',
+        timestamp: '02/12/2026 09:15',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        content: 'Primeiro contato',
+      },
+    ],
+  };
+
+  const info = getLastContactInfo(leadWithOrderedLogs);
+  assert.ok(info);
+  assert.equal(info!.dateLabel, '04/12');
+  assert.equal(info!.fullDateLabel, '04/12/2026');
+  assert.equal(info!.timeLabel, '10:35');
+  assert.equal(info!.author, 'Elis');
+  assert.equal(info!.contactType, 'WhatsApp');
+  assert.equal(info!.compactLabel, '04/12 10:35 • Elis');
+
+  // Picks chronologically newest even if array is out of order, supports toLocaleString format and owner fallback
+  const leadOutOfOrder: Lead = {
+    ...sampleLeads[0],
+    owner: 'Cláudio',
+    serviceLogs: [
+      {
+        id: 'l-old',
+        timestamp: '01/12/2026 08:10',
+        author: 'Elis',
+        contactType: 'Ligação',
+        content: 'Ligação inicial',
+      },
+      {
+        id: 'l-new-locale',
+        timestamp: '04/12/2026, 14:22:59',
+        author: '',
+        contactType: 'Pessoal',
+        content: 'Reunião presencial',
+      },
+    ],
+  };
+
+  const outOfOrderInfo = getLastContactInfo(leadOutOfOrder);
+  assert.ok(outOfOrderInfo);
+  assert.equal(outOfOrderInfo!.dateLabel, '04/12');
+  assert.equal(outOfOrderInfo!.timeLabel, '14:22');
+  assert.equal(outOfOrderInfo!.author, 'Cláudio');
+  assert.equal(outOfOrderInfo!.compactLabel, '04/12 14:22 • Cláudio');
+});
+
 
 

@@ -21,6 +21,15 @@ export const DEFAULT_SETTINGS: AgencySettings = {
 export function createSeedLeads(): Lead[] {
   const now = new Date();
   const hoursAgo = (h: number) => new Date(now.getTime() - h * 3600 * 1000).toISOString();
+  const hoursAgoLogTimestamp = (h: number) => {
+    const dt = new Date(now.getTime() - h * 3600 * 1000);
+    const day = String(dt.getDate()).padStart(2, '0');
+    const month = String(dt.getMonth() + 1).padStart(2, '0');
+    const year = dt.getFullYear();
+    const hours = String(dt.getHours()).padStart(2, '0');
+    const minutes = String(dt.getMinutes()).padStart(2, '0');
+    return `${day}/${month}/${year} ${hours}:${minutes}`;
+  };
 
   return [
     {
@@ -53,6 +62,16 @@ export function createSeedLeads(): Lead[] {
         testedMobile: false,
       },
       notes: '10/11: Pediu proposta com agendamento online e página de implantes. Retornar hoje às 14h.',
+      serviceLogs: [
+        {
+          id: 'seed-log-1',
+          timestamp: hoursAgoLogTimestamp(12),
+          author: 'Cláudio',
+          contactType: 'WhatsApp',
+          targetStatus: 'Reunião / Proposta',
+          content: 'Confirmado horário da apresentação online às 14h.',
+        },
+      ],
     },
     {
       id: 'seed-lead-2',
@@ -74,6 +93,16 @@ export function createSeedLeads(): Lead[] {
       estimatedValue: 3200,
       nextFollowUp: offsetIsoDate(-1),
       notes: '08/11: Gostou da ideia de cardápio digital integrado ao WhatsApp para reservas.',
+      serviceLogs: [
+        {
+          id: 'seed-log-2',
+          timestamp: hoursAgoLogTimestamp(24),
+          author: 'Elis',
+          contactType: 'Ligação',
+          targetStatus: 'Interesse / Conversa',
+          content: 'Apresentei proposta inicial de cardápio digital integrado ao WhatsApp.',
+        },
+      ],
     },
     {
       id: 'seed-lead-3',
@@ -98,6 +127,16 @@ export function createSeedLeads(): Lead[] {
       meetingFormat: 'WhatsApp Vídeo',
       prototypeStatus: 'pending',
       notes: 'Recepcionista passou o WhatsApp direto do sócio para enviarmos portfólio jurídico.',
+      serviceLogs: [
+        {
+          id: 'seed-log-3',
+          timestamp: hoursAgoLogTimestamp(18),
+          author: 'Cláudio',
+          contactType: 'WhatsApp',
+          targetStatus: 'Agendados',
+          content: 'Enviado portfólio jurídico e marcada chamada de vídeo.',
+        },
+      ],
     },
     {
       id: 'seed-lead-4',
@@ -119,6 +158,16 @@ export function createSeedLeads(): Lead[] {
       estimatedValue: 5500,
       nextFollowUp: '',
       notes: 'Fechado pacote institucional + landing page para campanha de harmonização.',
+      serviceLogs: [
+        {
+          id: 'seed-log-4',
+          timestamp: hoursAgoLogTimestamp(6),
+          author: 'Elis',
+          contactType: 'Pessoal',
+          targetStatus: 'Fechado (Ganho)',
+          content: 'Contrato aprovado e alinhamento inicial concluído.',
+        },
+      ],
     },
     {
       id: 'seed-lead-5',
@@ -140,6 +189,7 @@ export function createSeedLeads(): Lead[] {
       estimatedValue: 6500,
       nextFollowUp: offsetIsoDate(1),
       notes: 'Site atual demora 8s no mobile. Oportunidade de redesign completo com filtros rápidos.',
+      serviceLogs: [],
     },
     {
       id: 'seed-lead-6',
@@ -161,6 +211,16 @@ export function createSeedLeads(): Lead[] {
       estimatedValue: 2500,
       nextFollowUp: '',
       notes: 'Optou por manter apenas anúncios locais no momento; revisitar no próximo trimestre.',
+      serviceLogs: [
+        {
+          id: 'seed-log-6',
+          timestamp: hoursAgoLogTimestamp(50),
+          author: 'Elis',
+          contactType: 'Ligação',
+          targetStatus: 'Perdido',
+          content: 'Decidiu pausar investimentos em site neste trimestre.',
+        },
+      ],
     },
   ];
 }
