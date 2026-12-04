@@ -13,6 +13,7 @@ export interface SheetsFetchResult {
   settings: RemoteAgencySettings | null;
   hasServiceLogsColumn: boolean;
   hasMeetingColumns: boolean;
+  hasNextCallColumns: boolean;
   hasProposalColumns: boolean;
   unparsedServiceLogIds: string[];
 }
@@ -310,6 +311,9 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
       Object.prototype.hasOwnProperty.call(item, 'prototypeStatus') ||
       Object.prototype.hasOwnProperty.call(item, 'meetingTime')
   );
+  const hasNextCallColumns = rawLeads.some((item) =>
+    Object.prototype.hasOwnProperty.call(item, 'nextCallDate')
+  );
   const hasProposalColumns = rawLeads.some(
     (item) =>
       Object.prototype.hasOwnProperty.call(item, 'contractStatus') ||
@@ -335,6 +339,7 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
     settings: normalizeRemoteSettings(data.settings),
     hasServiceLogsColumn,
     hasMeetingColumns,
+    hasNextCallColumns,
     hasProposalColumns,
     unparsedServiceLogIds,
   };

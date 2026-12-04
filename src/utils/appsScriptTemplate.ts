@@ -224,9 +224,9 @@ function rowToLead(row, activeHeaders) {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
     } else if (key === 'prototypeChecklist') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '{}';
-    } else if (key === 'meetingTime' && val instanceof Date) {
+    } else if ((key === 'meetingTime' || key === 'nextCallTime') && val instanceof Date) {
       obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'HH:mm');
-    } else if (key === 'nextFollowUp' && val instanceof Date) {
+    } else if ((key === 'nextFollowUp' || key === 'nextCallDate') && val instanceof Date) {
       obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
     } else if ((key === 'createdAt' || key === 'updatedAt') && val instanceof Date) {
       obj[key] = val.toISOString();

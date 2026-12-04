@@ -328,6 +328,7 @@ export function useCrmStore() {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
+              hasNextCallColumns: workspace.hasNextCallColumns,
               hasProposalColumns: workspace.hasProposalColumns,
             })
           );

@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendDatedNote,
+  buildCallReturnWhatsAppUrl,
   buildMeetingReminderWhatsAppUrl,
   buildSmartAgendaGroups,
+  buildSmartUnifiedAgendaGroups,
   buildWhatsAppUrl,
   composeDiagnosticValue,
   computeDashboardMetrics,
   filterAgendaItems,
   filterLeads,
+  filterUnifiedAgendaItems,
   formatAgendaDayBadge,
   formatCompactLeadSubline,
   formatCurrencyBRL,
@@ -22,6 +25,8 @@ import {
   getMeetingRadarSummary,
   getNextPrototypeStatus,
   getOwnerInitial,
+  getUnifiedAgendaCounts,
+  getUnifiedAgendaItems,
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
@@ -780,4 +785,119 @@ test('smart agenda grouping, quick filters, day badge formatting, and prototype 
     'Sem site e sem Google Perfil cadastrados'
   );
 });
+
+test('unified agenda includes meetings, nextCallDate callbacks, and non-meeting follow-ups with filters and sheet preservation', () => {
+  const refDate = new Date('2026-12-04T09:00:00');
+  const unifiedLeads: Lead[] = [
+    {
+      ...sampleLeads[0],
+      id: 'u-meeting-and-call',
+      companyName: 'Clínica Sorriso',
+      contactName: 'Camila',
+      status: 'Reunião / Proposta',
+      nextFollowUp: '2026-12-06',
+      meetingTime: '14:00',
+      prototypeStatus: 'in_progress',
+      nextCallDate: '2026-12-04',
+      nextCallTime: '10:30',
+      nextCallNote: 'Confirmar presença na call de sexta',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'u-call-only',
+      companyName: 'Metalúrgica Sul',
+      contactName: 'Roberto',
+      status: 'Para Prospectar',
+      nextFollowUp: '',
+      nextCallDate: '2026-12-04',
+      nextCallTime: '09:00',
+      nextCallNote: 'Decisor estava em obra, ligar cedo',
+    },
+    {
+      ...sampleLeads[0],
+      id: 'u-followup-legacy',
+      companyName: 'Trattoria Bella',
+      contactName: 'Ricardo',
+      status: 'Interesse / Conversa',
+      nextFollowUp: '2026-12-03',
+      nextCallDate: '',
+    },
+    {
+      ...sampleLeads[2],
+      id: 'u-closed-ignored',
+      status: 'Fechado (Ganho)',
+      nextCallDate: '2026-12-04',
+      nextCallTime: '11:00',
+    },
+  ];
+
+  const items = getUnifiedAgendaItems(unifiedLeads, refDate);
+  assert.equal(items.length, 4);
+
+  // Sorted chronologically: overdue (12-03), today 09:00, today 10:30, week 12-06 14:00
+  assert.deepEqual(
+    items.map((i) => i.key),
+    [
+      'u-followup-legacy:call_return',
+      'u-call-only:call_return',
+      'u-meeting-and-call:call_return',
+      'u-meeting-and-call:meeting',
+    ]
+  );
+
+  const counts = getUnifiedAgendaCounts(items);
+  assert.deepEqual(counts, {
+    all: 4,
+    meetings: 1,
+    callReturns: 3,
+    overdue: 1,
+    todayTomorrow: 2,
+    missingModel: 1,
+  });
+
+  // Type filters and note search
+  assert.equal(
+    filterUnifiedAgendaItems(items, { typeFilter: 'meeting', quickFilter: 'all', search: '' }).length,
+    1
+  );
+  assert.equal(
+    filterUnifiedAgendaItems(items, { typeFilter: 'call_return', quickFilter: 'all', search: '' }).length,
+    3
+  );
+  assert.equal(
+    filterUnifiedAgendaItems(items, { typeFilter: 'all', quickFilter: 'missing_model', search: '' }).length,
+    1
+  );
+  assert.equal(
+    filterUnifiedAgendaItems(items, { typeFilter: 'all', quickFilter: 'all', search: 'estava em obra' }).length,
+    1
+  );
+
+  const groups = buildSmartUnifiedAgendaGroups(items);
+  assert.deepEqual(
+    groups.map((g) => g.key),
+    ['overdue', 'today', 'week']
+  );
+
+  const waUrl = buildCallReturnWhatsAppUrl(unifiedLeads[1], unifiedLeads[1].nextCallNote);
+  assert.ok(waUrl);
+  assert.match(decodeURIComponent(waUrl!), /Decisor estava em obra/);
+
+  // Legacy sheet without nextCallDate preserves local nextCall fields
+  const localWithCall: Lead = {
+    ...unifiedLeads[1],
+    updatedAt: '2026-12-04T08:00:00.000Z',
+  };
+  const remoteWithoutNextCall = normalizeLeadFromRemote(
+    { id: 'u-call-only', companyName: 'Metalúrgica Sul', updatedAt: '2026-12-04T09:00:00.000Z' },
+    'Cláudio'
+  );
+  const merged = mergeRemoteLeads([localWithCall], [remoteWithoutNextCall], true, {
+    hasNextCallColumns: false,
+  });
+  assert.equal(merged[0].nextCallDate, '2026-12-04');
+  assert.equal(merged[0].nextCallTime, '09:00');
+  assert.equal(merged[0].nextCallNote, 'Decisor estava em obra, ligar cedo');
+});
+
 

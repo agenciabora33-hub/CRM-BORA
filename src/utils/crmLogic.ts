@@ -409,6 +409,260 @@ export function buildSmartAgendaGroups(items: ScheduledMeetingItem[]): SmartAgen
   return groups.filter((group) => group.items.length > 0);
 }
 
+export type AgendaEntryType = 'meeting' | 'call_return';
+export type AgendaTypeFilter = 'all' | AgendaEntryType;
+
+export interface UnifiedAgendaItem {
+  key: string;
+  entryType: AgendaEntryType;
+  sourceField: 'nextFollowUp' | 'nextCallDate';
+  lead: Lead;
+  bucket: AgendaBucket;
+  dateStr: string;
+  timeStr: string;
+  note: string;
+}
+
+export interface UnifiedAgendaCounts {
+  all: number;
+  meetings: number;
+  callReturns: number;
+  overdue: number;
+  todayTomorrow: number;
+  missingModel: number;
+}
+
+export interface SmartUnifiedAgendaGroup {
+  key: SmartAgendaGroupKey;
+  label: string;
+  items: UnifiedAgendaItem[];
+}
+
+function classifyAgendaBucket(
+  dateStr: string,
+  todayStr: string,
+  tomorrowStr: string,
+  weekEndStr: string
+): AgendaBucket {
+  if (dateStr < todayStr) return 'overdue';
+  if (dateStr === todayStr) return 'today';
+  if (dateStr === tomorrowStr) return 'tomorrow';
+  if (dateStr <= weekEndStr) return 'week';
+  return 'later';
+}
+
+export function getUnifiedAgendaItems(
+  leads: Lead[],
+  referenceDate: Date = new Date()
+): UnifiedAgendaItem[] {
+  const todayStr = getTodayIsoDate(referenceDate);
+  const todayDate = new Date(`${todayStr}T00:00:00`);
+  const tomorrowDate = new Date(todayDate);
+  tomorrowDate.setDate(todayDate.getDate() + 1);
+  const tomorrowStr = getTodayIsoDate(tomorrowDate);
+  const weekEndDate = new Date(todayDate);
+  weekEndDate.setDate(todayDate.getDate() + 7);
+  const weekEndStr = getTodayIsoDate(weekEndDate);
+
+  const items: UnifiedAgendaItem[] = [];
+
+  for (const lead of leads) {
+    if (lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+      continue;
+    }
+
+    const isMeeting = isScheduledMeetingLead(lead);
+    if (isMeeting) {
+      const dateStr = lead.nextFollowUp.slice(0, 10);
+      items.push({
+        key: `${lead.id}:meeting`,
+        entryType: 'meeting',
+        sourceField: 'nextFollowUp',
+        lead,
+        bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
+        dateStr,
+        timeStr: (lead.meetingTime || '').trim(),
+        note: '',
+      });
+    }
+
+    const hasNextCallDate = Boolean(
+      lead.nextCallDate && /^\d{4}-\d{2}-\d{2}/.test(lead.nextCallDate)
+    );
+    const hasFollowUpDate = Boolean(
+      lead.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(lead.nextFollowUp)
+    );
+
+    if (hasNextCallDate) {
+      const dateStr = lead.nextCallDate!.slice(0, 10);
+      items.push({
+        key: `${lead.id}:call_return`,
+        entryType: 'call_return',
+        sourceField: 'nextCallDate',
+        lead,
+        bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
+        dateStr,
+        timeStr: (lead.nextCallTime || '').trim(),
+        note: (lead.nextCallNote || '').trim(),
+      });
+    } else if (!isMeeting && hasFollowUpDate) {
+      const dateStr = lead.nextFollowUp.slice(0, 10);
+      items.push({
+        key: `${lead.id}:call_return`,
+        entryType: 'call_return',
+        sourceField: 'nextFollowUp',
+        lead,
+        bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
+        dateStr,
+        timeStr: (lead.nextCallTime || '').trim(),
+        note: (lead.nextCallNote || '').trim(),
+      });
+    }
+  }
+
+  return items.sort((a, b) => {
+    if (a.dateStr !== b.dateStr) return a.dateStr.localeCompare(b.dateStr);
+    const timeA = a.timeStr || '23:59';
+    const timeB = b.timeStr || '23:59';
+    if (timeA !== timeB) return timeA.localeCompare(timeB);
+    if (a.entryType !== b.entryType) {
+      return a.entryType === 'meeting' ? -1 : 1;
+    }
+    return a.lead.companyName.localeCompare(b.lead.companyName);
+  });
+}
+
+export function getUnifiedAgendaCounts(items: UnifiedAgendaItem[]): UnifiedAgendaCounts {
+  let meetings = 0;
+  let callReturns = 0;
+  let overdue = 0;
+  let todayTomorrow = 0;
+  let missingModel = 0;
+
+  for (const item of items) {
+    if (item.entryType === 'meeting') {
+      meetings += 1;
+      if ((item.lead.prototypeStatus || 'pending') !== 'ready') {
+        missingModel += 1;
+      }
+    } else {
+      callReturns += 1;
+    }
+    if (item.bucket === 'overdue') overdue += 1;
+    if (item.bucket === 'today' || item.bucket === 'tomorrow') todayTomorrow += 1;
+  }
+
+  return {
+    all: items.length,
+    meetings,
+    callReturns,
+    overdue,
+    todayTomorrow,
+    missingModel,
+  };
+}
+
+export function filterUnifiedAgendaItems(
+  items: UnifiedAgendaItem[],
+  options: {
+    typeFilter?: AgendaTypeFilter;
+    quickFilter: AgendaQuickFilter;
+    search: string;
+    prototypeStatus?: string;
+  }
+): UnifiedAgendaItem[] {
+  const q = options.search.trim().toLowerCase();
+  const protoFilter = options.prototypeStatus || 'all';
+  const typeFilter = options.typeFilter || 'all';
+
+  return items.filter((item) => {
+    if (typeFilter !== 'all' && item.entryType !== typeFilter) {
+      return false;
+    }
+
+    const proto = item.lead.prototypeStatus || 'pending';
+    if (protoFilter !== 'all') {
+      if (item.entryType !== 'meeting' || proto !== protoFilter) {
+        return false;
+      }
+    }
+
+    if (options.quickFilter === 'overdue' && item.bucket !== 'overdue') {
+      return false;
+    }
+    if (
+      options.quickFilter === 'today_tomorrow' &&
+      item.bucket !== 'today' &&
+      item.bucket !== 'tomorrow'
+    ) {
+      return false;
+    }
+    if (
+      options.quickFilter === 'missing_model' &&
+      (item.entryType !== 'meeting' || proto === 'ready')
+    ) {
+      return false;
+    }
+
+    if (q) {
+      const haystack = [
+        item.lead.companyName,
+        item.lead.contactName,
+        item.lead.niche,
+        item.lead.websiteOrSocial,
+        item.lead.owner,
+        item.lead.phone,
+        item.note,
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+
+    return true;
+  });
+}
+
+export function buildSmartUnifiedAgendaGroups(
+  items: UnifiedAgendaItem[]
+): SmartUnifiedAgendaGroup[] {
+  const groups: SmartUnifiedAgendaGroup[] = [
+    {
+      key: 'overdue',
+      label: '🔴 Em Atraso / Reagendar',
+      items: items.filter((item) => item.bucket === 'overdue'),
+    },
+    {
+      key: 'today',
+      label: '🔥 Hoje',
+      items: items.filter((item) => item.bucket === 'today'),
+    },
+    {
+      key: 'week',
+      label: '📅 Esta Semana',
+      items: items.filter((item) => item.bucket === 'tomorrow' || item.bucket === 'week'),
+    },
+    {
+      key: 'later',
+      label: '🗓️ Próximas Semanas',
+      items: items.filter((item) => item.bucket === 'later'),
+    },
+  ];
+
+  return groups.filter((group) => group.items.length > 0);
+}
+
+export function buildCallReturnWhatsAppUrl(lead: Lead, note?: string): string | null {
+  const baseUrl = buildWhatsAppUrl(lead.phone);
+  if (!baseUrl) return null;
+
+  const contact = lead.contactName?.trim() || lead.companyName?.trim() || 'tudo bem';
+  const noteTrimmed = (note || lead.nextCallNote || '').trim();
+  const contextPart = noteTrimmed ? ` sobre ${noteTrimmed}` : '';
+  const message = `Olá, ${contact}! Tudo bem? Estou entrando em contato conforme combinamos${contextPart} para a ${lead.companyName}.`;
+  return `${baseUrl}?text=${encodeURIComponent(message)}`;
+}
+
 const WEEKDAYS_PT_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const;
 const MONTHS_PT_SHORT = [
   'JAN',
@@ -1005,6 +1259,10 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
   const normalizedMeetingTime = /^\d{2}:\d{2}/.test(rawMeetingTime)
     ? rawMeetingTime.slice(0, 5)
     : '';
+  const rawNextCallTime = String(raw.nextCallTime ?? '').trim();
+  const normalizedNextCallTime = /^\d{2}:\d{2}/.test(rawNextCallTime)
+    ? rawNextCallTime.slice(0, 5)
+    : rawNextCallTime;
 
   return {
     id: String(raw.id || generateUuid()),
@@ -1034,7 +1292,7 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     prototypeUrl: String(raw.prototypeUrl || ''),
     prototypeChecklist: normalizePrototypeChecklist(raw.prototypeChecklist),
     nextCallDate: raw.nextCallDate ? String(raw.nextCallDate).slice(0, 10) : '',
-    nextCallTime: raw.nextCallTime ? String(raw.nextCallTime).trim() : '',
+    nextCallTime: normalizedNextCallTime,
     nextCallNote: raw.nextCallNote ? String(raw.nextCallNote).trim() : '',
     proposalScopes: normalizeProposalScopes(raw.proposalScopes),
     proposalScopeNotes: raw.proposalScopeNotes ? String(raw.proposalScopeNotes).trim() : '',
@@ -1077,6 +1335,7 @@ export interface MergeRemoteLeadsOptions {
   deletedLogIds?: ReadonlySet<string>;
   unparsedServiceLogIds?: ReadonlySet<string>;
   hasMeetingColumns?: boolean;
+  hasNextCallColumns?: boolean;
   hasProposalColumns?: boolean;
 }
 
@@ -1090,6 +1349,7 @@ export function mergeRemoteLeads(
     deletedLogIds,
     unparsedServiceLogIds,
     hasMeetingColumns = true,
+    hasNextCallColumns = true,
     hasProposalColumns = true,
   } = options;
   const localById = new Map(localLeads.map((lead) => [lead.id, lead]));
@@ -1122,6 +1382,14 @@ export function mergeRemoteLeads(
         }
       : {};
 
+    const preserveLocalNextCallFields = !hasNextCallColumns
+      ? {
+          nextCallDate: local.nextCallDate ?? remote.nextCallDate ?? '',
+          nextCallTime: local.nextCallTime ?? remote.nextCallTime ?? '',
+          nextCallNote: local.nextCallNote ?? remote.nextCallNote ?? '',
+        }
+      : {};
+
     const preserveLocalProposalFields = !hasProposalColumns
       ? {
           proposalScopes: local.proposalScopes ?? remote.proposalScopes,
@@ -1149,6 +1417,7 @@ export function mergeRemoteLeads(
       return {
         ...remote,
         ...preserveLocalMeetingFields,
+        ...preserveLocalNextCallFields,
         ...preserveLocalProposalFields,
         serviceLogs: mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds),
       };
@@ -1157,6 +1426,7 @@ export function mergeRemoteLeads(
     return {
       ...remote,
       ...preserveLocalMeetingFields,
+      ...preserveLocalNextCallFields,
       ...preserveLocalProposalFields,
       serviceLogs:
         remoteLogs.length > 0
