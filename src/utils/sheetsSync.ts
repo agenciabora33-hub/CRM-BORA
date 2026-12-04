@@ -15,6 +15,7 @@ export interface SheetsFetchResult {
   hasMeetingColumns: boolean;
   hasNextCallColumns: boolean;
   hasProposalColumns: boolean;
+  hasCustomLinksColumn: boolean;
   unparsedServiceLogIds: string[];
 }
 
@@ -281,6 +282,7 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
     clientTaxId: lead.clientTaxId || '',
     clientEmail: lead.clientEmail || '',
     clientAddress: lead.clientAddress || '',
+    customLinks: JSON.stringify(Array.isArray(lead.customLinks) ? lead.customLinks : []),
     serviceLogs: serializedLogs,
   };
 }
@@ -319,6 +321,9 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
       Object.prototype.hasOwnProperty.call(item, 'contractStatus') ||
       Object.prototype.hasOwnProperty.call(item, 'proposalScopes')
   );
+  const hasCustomLinksColumn = rawLeads.some((item) =>
+    Object.prototype.hasOwnProperty.call(item, 'customLinks')
+  );
   const unparsedServiceLogIds: string[] = [];
   const leads = rawLeads.map((item) => {
     const normalized = normalizeLeadFromRemote(item, fallbackOwner);
@@ -341,6 +346,7 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
     hasMeetingColumns,
     hasNextCallColumns,
     hasProposalColumns,
+    hasCustomLinksColumn,
     unparsedServiceLogIds,
   };
 }

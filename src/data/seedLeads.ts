@@ -91,7 +91,8 @@ export function createSeedLeads(): Lead[] {
       status: 'Interesse / Conversa',
       callCount: 2,
       estimatedValue: 3200,
-      nextFollowUp: offsetIsoDate(-1),
+      nextFollowUp: '',
+      nextCallDate: offsetIsoDate(-1),
       notes: '08/11: Gostou da ideia de cardápio digital integrado ao WhatsApp para reservas.',
       serviceLogs: [
         {
@@ -187,7 +188,8 @@ export function createSeedLeads(): Lead[] {
       status: 'Para Prospectar',
       callCount: 0,
       estimatedValue: 6500,
-      nextFollowUp: offsetIsoDate(1),
+      nextFollowUp: '',
+      nextCallDate: offsetIsoDate(1),
       notes: 'Site atual demora 8s no mobile. Oportunidade de redesign completo com filtros rápidos.',
       serviceLogs: [],
     },

@@ -35,6 +35,12 @@ export type ContractStatus =
   | 'contract_generated'
   | 'signed';
 
+export interface CustomLeadLink {
+  id: string;
+  label: string;
+  url: string;
+}
+
 export interface Lead {
   id: string;
   createdAt: string;
@@ -49,6 +55,7 @@ export interface Lead {
   instagramUrl: string;
   facebookUrl: string;
   otherSocialUrl: string;
+  customLinks?: CustomLeadLink[];
   niche: string;
   status: LeadStatus;
   callCount: number;

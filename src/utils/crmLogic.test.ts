@@ -4,6 +4,9 @@ import {
   appendDatedNote,
   buildCallReturnWhatsAppUrl,
   buildMeetingReminderWhatsAppUrl,
+  buildQuickNoAnswerOutcome,
+  buildQuickNotInterestedOutcome,
+  buildQuickPositiveInterestOutcome,
   buildSmartAgendaGroups,
   buildSmartUnifiedAgendaGroups,
   buildWhatsAppUrl,
@@ -31,10 +34,12 @@ import {
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
+  normalizeCustomLinks,
   normalizeDiagnosticDisplay,
   normalizeExternalUrl,
   normalizeLeadFromRemote,
   parseDiagnosticValue,
+  shouldUnlockMeetingAndProposal,
   toggleDiagnosticTag,
 } from './crmLogic';
 import { LEAD_STATUSES, Lead } from '../types/crm';
@@ -1044,6 +1049,83 @@ test('mergeRemoteLeads preserves higher remote callCount on local-newer merges a
   const mergedProtected = mergeRemoteLeads([remoteClaudioCalled], [remoteEmptyLogsNewer], true);
   assert.equal(mergedProtected[0].serviceLogs?.length, 1);
   assert.equal(mergedProtected[0].serviceLogs?.[0].author, 'Cláudio');
+});
+
+test('normalizeCustomLinks parses arrays and JSON strings safely and mergeRemoteLeads preserves customLinks on legacy Sheets', () => {
+  const fromJson = normalizeCustomLinks(
+    JSON.stringify([
+      { id: 'l1', label: 'TikTok', url: 'https://tiktok.com/@clinica' },
+      { id: '', label: ' ', url: '' },
+    ])
+  );
+  assert.equal(fromJson.length, 1);
+  assert.equal(fromJson[0].label, 'TikTok');
+  assert.equal(fromJson[0].url, 'https://tiktok.com/@clinica');
+  assert.deepEqual(normalizeCustomLinks('invalid-json'), []);
+
+  const localWithLinks: Lead = {
+    ...sampleLeads[0],
+    updatedAt: '2026-12-04T09:00:00.000Z',
+    customLinks: [{ id: 'c-1', label: 'Linktree', url: 'https://linktr.ee/clinica' }],
+  };
+  const remoteWithoutColumn = normalizeLeadFromRemote(
+    { id: localWithLinks.id, companyName: localWithLinks.companyName, updatedAt: '2026-12-04T10:00:00.000Z' },
+    'Cláudio'
+  );
+  const merged = mergeRemoteLeads([localWithLinks], [remoteWithoutColumn], true, {
+    hasCustomLinksColumn: false,
+  });
+  assert.equal(merged[0].customLinks?.length, 1);
+  assert.equal(merged[0].customLinks?.[0].label, 'Linktree');
+});
+
+test('shouldUnlockMeetingAndProposal and 1-click quick contact outcomes enforce progressive sales workflow', () => {
+  const coldLead: Lead = {
+    ...sampleLeads[0],
+    status: 'Para Prospectar',
+    callCount: 0,
+    nextFollowUp: '',
+    meetingTime: '',
+    meetingUrl: '',
+    prototypeUrl: '',
+    contractUrl: '',
+    contractStatus: 'not_sent',
+    serviceLogs: [],
+  };
+
+  assert.equal(shouldUnlockMeetingAndProposal(coldLead, false), false);
+  assert.equal(
+    shouldUnlockMeetingAndProposal({ ...coldLead, nextFollowUp: '2026-12-05' }, false),
+    false
+  );
+  assert.equal(shouldUnlockMeetingAndProposal(coldLead, true), true);
+  assert.equal(shouldUnlockMeetingAndProposal({ ...coldLead, status: 'Agendados' }, false), true);
+  assert.equal(
+    shouldUnlockMeetingAndProposal({ ...coldLead, contractStatus: 'awaiting_acceptance' }, false),
+    true
+  );
+
+  const refDate = new Date(2026, 11, 4, 14, 15, 0);
+  const noAnswer = buildQuickNoAnswerOutcome(coldLead, 'Ligação', 'Cláudio', refDate);
+  assert.equal(noAnswer.callCount, 1);
+  assert.equal(noAnswer.nextCallDate, '2026-12-06');
+  assert.match(noAnswer.serviceLogs![0].content, /não atendeu/i);
+
+  const positive = buildQuickPositiveInterestOutcome(coldLead, 'Ligação', 'Elis', refDate);
+  assert.equal(positive.status, 'Agendados');
+  assert.equal(positive.callCount, 1);
+  assert.equal(shouldUnlockMeetingAndProposal(positive, false), true);
+
+  const lost = buildQuickNotInterestedOutcome(
+    positive,
+    'WhatsApp',
+    'Cláudio',
+    'Já fechou com outro fornecedor',
+    refDate
+  );
+  assert.equal(lost.status, 'Perdido');
+  assert.equal(lost.nextCallDate, '');
+  assert.match(lost.serviceLogs![0].content, /Já fechou com outro fornecedor/);
 });
 
 

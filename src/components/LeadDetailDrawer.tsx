@@ -1,20 +1,31 @@
 import { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  Building2,
   Calendar,
   CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  Edit3,
   ExternalLink,
-  FileText,
+  Globe,
+  Instagram,
   Layers,
+  Link2,
+  MapPin,
   MessageCircle,
+  Pencil,
   Phone,
+  PhoneOff,
+  Plus,
   RefreshCw,
   RotateCcw,
   Save,
+  Share2,
+  Sparkles,
   Trash2,
+  Unlock,
   User,
   Users,
   Video,
@@ -22,39 +33,46 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  CustomLeadLink,
   LEAD_STATUSES,
   Lead,
   LeadStatus,
   MeetingFormat,
   PrototypeChecklist,
-  PrototypeStatus,
   ServiceLog,
 } from '../types/crm';
 import {
   buildMeetingReminderWhatsAppUrl,
+  buildQuickNoAnswerOutcome,
+  buildQuickNotInterestedOutcome,
+  buildQuickPositiveInterestOutcome,
   buildWhatsAppUrl,
   composeDiagnosticValue,
   DEFAULT_PROTOTYPE_CHECKLIST,
   DIAGNOSTIC_TAGS,
+  formatCurrentTimestampBR,
   formatDateBR,
   generateUuid,
   getTodayIsoDate,
   MEETING_FORMATS,
   MEETING_TIME_SHORTCUTS,
+  normalizeDiagnosticDisplay,
   normalizeExternalUrl,
   normalizeLead,
   normalizeMeetingFormat,
-  normalizePrototypeChecklist,
-  normalizePrototypeStatus,
   parseDiagnosticValue,
+  shouldUnlockMeetingAndProposal,
   toggleDiagnosticTag,
 } from '../utils/crmLogic';
+import { formatCpfCnpjMask } from '../utils/proposalLogic';
 import { LeadProposalContractCard } from './LeadProposalContractCard';
 
 interface LeadDetailDrawerProps {
   lead: Lead | null;
   teamMembers: [string, string];
   activeUser: string;
+  logoUrl?: string;
+  companyName?: string;
   isConnected?: boolean;
   isSyncing?: boolean;
   isSavingToSheets?: boolean;
@@ -66,65 +84,14 @@ interface LeadDetailDrawerProps {
   onGenerateQuote?: (lead: Lead) => void;
 }
 
-type ContactType = 'Ligação' | 'WhatsApp' | 'Pessoal';
+type ContactChannel = 'Ligação' | 'WhatsApp' | 'Pessoal';
 
-function formatCurrentTimestampBR(now: Date = new Date()): string {
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const year = now.getFullYear();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const minutes = String(now.getMinutes()).padStart(2, '0');
-  return `${day}/${month}/${year} ${hours}:${minutes}`;
-}
-
-interface ScheduleContactOptions {
-  enabled: boolean;
-  date: string;
-  time: string;
-  format: MeetingFormat;
-}
-
-function appendContactRecordToDraft(
-  currentDraft: Lead,
-  contactType: ContactType,
-  text: string,
-  targetStatus: LeadStatus,
-  author: string,
-  schedule?: ScheduleContactOptions
-): Lead {
-  const isScheduling = Boolean(schedule?.enabled && schedule.date);
-  const resolvedStatus: LeadStatus = isScheduling ? 'Reunião / Proposta' : targetStatus;
-  const formattedShortDate = isScheduling ? formatDateBR(schedule!.date).slice(0, 5) : '';
-  const timeSuffix = isScheduling && schedule!.time ? ` às ${schedule!.time}` : '';
-  const scheduledBadge = isScheduling
-    ? `📅 Reunião marcada para ${formattedShortDate}${timeSuffix}`
-    : undefined;
-
-  const newLog: ServiceLog = {
-    id: generateUuid(),
-    timestamp: formatCurrentTimestampBR(),
-    author: author || currentDraft.owner || 'Cláudio',
-    contactType,
-    targetStatus: resolvedStatus,
-    content: text.trim() || (isScheduling ? `Reunião agendada (${schedule!.format}).` : ''),
-    ...(scheduledBadge ? { scheduledBadge } : {}),
-  };
-
-  return {
-    ...currentDraft,
-    callCount: (Number(currentDraft.callCount) || 0) + 1,
-    status: resolvedStatus,
-    ...(isScheduling
-      ? {
-          nextFollowUp: schedule!.date,
-          meetingTime: schedule!.time,
-          meetingFormat: schedule!.format,
-          prototypeStatus: 'pending' as PrototypeStatus,
-        }
-      : {}),
-    serviceLogs: [newLog, ...(Array.isArray(currentDraft.serviceLogs) ? currentDraft.serviceLogs : [])],
-  };
-}
+type BuiltinLinkKey =
+  | 'websiteUrl'
+  | 'googleBusinessUrl'
+  | 'instagramUrl'
+  | 'facebookUrl'
+  | 'otherSocialUrl';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -150,12 +117,12 @@ class ModalErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   render() {
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#111114] p-6 shadow-2xl flex flex-col gap-4 text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#15151B] p-6 shadow-2xl flex flex-col gap-4 text-center">
             <h3 className="font-display text-lg font-bold text-red-400">
               Ops! Ocorreu um erro ao carregar o lead
             </h3>
-            <p className="text-xs text-zinc-300">
+            <p className="text-xs text-[#E4E4E7]">
               {this.state.error?.message || 'Dados corrompidos ou incompatíveis detectados.'}
             </p>
             <button
@@ -177,6 +144,13 @@ function hydrateDraftDefaults(source: Lead | null | undefined): Lead {
   return normalizeLead(source);
 }
 
+const LOST_REASON_PRESETS = [
+  'Já tem fornecedor / agência',
+  'Sem orçamento no momento',
+  'Não vê necessidade agora',
+  'Telefone incorreto / não existe',
+] as const;
+
 export function LeadDetailDrawer(props: LeadDetailDrawerProps) {
   return (
     <ModalErrorBoundary key={props.lead?.id ?? 'closed'} onClose={props.onClose}>
@@ -189,6 +163,8 @@ function LeadDetailDrawerContent({
   lead,
   teamMembers,
   activeUser,
+  logoUrl = '',
+  companyName = 'Bora Digital Strategy',
   isConnected = false,
   isSyncing = false,
   isSavingToSheets = false,
@@ -199,19 +175,36 @@ function LeadDetailDrawerContent({
   onDelete,
   onGenerateQuote,
 }: LeadDetailDrawerProps) {
+  // All hooks MUST remain unconditional at the top (never after an early return)
   const [draft, setDraft] = useState<Lead | null>(() => (lead ? hydrateDraftDefaults(lead) : null));
-  const [activeContactType, setActiveContactType] = useState<ContactType | null>(null);
-  const [contactText, setContactText] = useState('');
+  const [selectedChannel, setSelectedChannel] = useState<ContactChannel>('Ligação');
+  const [interactionText, setInteractionText] = useState('');
   const [targetStatus, setTargetStatus] = useState<LeadStatus>(lead?.status || 'Para Prospectar');
+  const [manuallyUnlocked, setManuallyUnlocked] = useState(false);
 
-  // Smart scheduling inside Ligação / WhatsApp contact form
-  const [scheduleInContact, setScheduleInContact] = useState(false);
-  const [contactMeetingDate, setContactMeetingDate] = useState(() => getTodayIsoDate());
-  const [contactMeetingTime, setContactMeetingTime] = useState('14:00');
-  const [contactMeetingFormat, setContactMeetingFormat] = useState<MeetingFormat>('Online / Meet');
+  // Quick-action UI states
+  const [isPromptingLostReason, setIsPromptingLostReason] = useState(false);
+  const [lostReasonInput, setLostReasonInput] = useState('');
+  const [highlightFollowUpCard, setHighlightFollowUpCard] = useState(false);
+  const [highlightSchedule, setHighlightSchedule] = useState(false);
+
+  // Header inline decisor editor
+  const [isEditingHeroDecisor, setIsEditingHeroDecisor] = useState(false);
+
+  // Briefing / Diagnostic unified inline editor inside Block 5
+  const [isEditingBriefing, setIsEditingBriefing] = useState(false);
+
+  // Right column quick-links inline editor & custom link creator
+  const [editingBuiltinLink, setEditingBuiltinLink] = useState<BuiltinLinkKey | null>(null);
+  const [builtinLinkInput, setBuiltinLinkInput] = useState('');
+  const [editingCustomLinkId, setEditingCustomLinkId] = useState<string | null>(null);
+  const [editingCustomLabel, setEditingCustomLabel] = useState('');
+  const [editingCustomUrl, setEditingCustomUrl] = useState('');
+  const [isAddingCustomLink, setIsAddingCustomLink] = useState(false);
+  const [newCustomLabel, setNewCustomLabel] = useState('');
+  const [newCustomUrl, setNewCustomUrl] = useState('');
 
   const [copiedField, setCopiedField] = useState<'meeting' | 'prototype' | null>(null);
-  const [highlightSchedule, setHighlightSchedule] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isCancellingMeeting, setIsCancellingMeeting] = useState(false);
   const [cancelReason, setCancelReason] = useState('Cliente desmarcou');
@@ -221,7 +214,9 @@ function LeadDetailDrawerContent({
   const isNotesDirtyRef = useRef(false);
   const isStatusDirtyRef = useRef(false);
   const isDetailsDirtyRef = useRef(false);
+  const nextCallDateInputRef = useRef<HTMLInputElement | null>(null);
   const meetingDateInputRef = useRef<HTMLInputElement | null>(null);
+  const heroDecisorInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!lead) {
@@ -242,16 +237,23 @@ function LeadDetailDrawerContent({
       isStatusDirtyRef.current = false;
       isDetailsDirtyRef.current = false;
       setDraft(hydrated);
-      setActiveContactType(null);
-      setContactText('');
-      setScheduleInContact(false);
-      setContactMeetingDate(lead.nextFollowUp || getTodayIsoDate());
-      setContactMeetingTime(lead.meetingTime || '14:00');
-      setContactMeetingFormat(normalizeMeetingFormat(lead.meetingFormat));
+      setSelectedChannel('Ligação');
+      setInteractionText('');
       setTargetStatus(lead.status);
+      setManuallyUnlocked(false);
+      setIsPromptingLostReason(false);
+      setLostReasonInput('');
+      setHighlightFollowUpCard(false);
+      setHighlightSchedule(false);
+      setIsEditingHeroDecisor(false);
+      setIsEditingBriefing(false);
+      setEditingBuiltinLink(null);
+      setEditingCustomLinkId(null);
+      setIsAddingCustomLink(false);
+      setNewCustomLabel('');
+      setNewCustomUrl('');
       setConfirmingDelete(false);
       setCopiedField(null);
-      setHighlightSchedule(false);
       setIsCancellingMeeting(false);
       setCancelReason('Cliente desmarcou');
       setCancelTargetStatus('Interesse / Conversa');
@@ -292,6 +294,13 @@ function LeadDetailDrawerContent({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lead, onClose]);
 
+  useEffect(() => {
+    if (isEditingHeroDecisor) {
+      heroDecisorInputRef.current?.focus();
+      heroDecisorInputRef.current?.select();
+    }
+  }, [isEditingHeroDecisor]);
+
   if (!lead || !draft) return null;
 
   const serviceLogs = Array.isArray(draft.serviceLogs) ? draft.serviceLogs : [];
@@ -305,10 +314,22 @@ function LeadDetailDrawerContent({
   const prototypePreviewUrl = normalizeExternalUrl(draft.prototypeUrl || '');
   const checklist: PrototypeChecklist = draft.prototypeChecklist || { ...DEFAULT_PROTOTYPE_CHECKLIST };
   const parsedDiagnostic = parseDiagnosticValue(draft.websiteOrSocial);
+  const diagnosticDisplay = normalizeDiagnosticDisplay(draft.websiteOrSocial);
+  const isMeetingProposalUnlocked = shouldUnlockMeetingAndProposal(draft, manuallyUnlocked);
+  const customLinks: CustomLeadLink[] = Array.isArray(draft.customLinks) ? draft.customLinks : [];
 
   const updateDraftFields = (patch: Partial<Lead>) => {
     isDetailsDirtyRef.current = true;
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
+  const commitImmediateUpdate = (nextDraft: Lead, toastLabel: string) => {
+    isNotesDirtyRef.current = false;
+    isStatusDirtyRef.current = false;
+    isDetailsDirtyRef.current = false;
+    setDraft(nextDraft);
+    setTargetStatus(nextDraft.status);
+    onSave(nextDraft, toastLabel);
   };
 
   const handleCopyLink = async (field: 'meeting' | 'prototype', rawValue: string) => {
@@ -325,16 +346,97 @@ function LeadDetailDrawerContent({
     }
   };
 
+  // Block 1 — Quick Outcomes
+  const handleQuickNoAnswer = () => {
+    const nextDraft = buildQuickNoAnswerOutcome(draft, selectedChannel, activeUser);
+    commitImmediateUpdate(
+      nextDraft,
+      'Tentativa registrada e Próximo Retorno sugerido para +2 dias.'
+    );
+  };
+
+  const handleQuickCallLater = () => {
+    setHighlightFollowUpCard(true);
+    nextCallDateInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => {
+      nextCallDateInputRef.current?.focus();
+    }, 120);
+    window.setTimeout(() => setHighlightFollowUpCard(false), 2000);
+  };
+
+  const handleQuickPositiveInterest = () => {
+    const nextDraft = buildQuickPositiveInterestOutcome(draft, selectedChannel, activeUser);
+    setManuallyUnlocked(true);
+    setIsPromptingLostReason(false);
+    commitImmediateUpdate(
+      nextDraft,
+      nextDraft.status === 'Agendados'
+        ? 'Interesse registrado! Lead movido para Agendados e reunião/proposta destravadas.'
+        : 'Interesse registrado no histórico!'
+    );
+    window.setTimeout(() => {
+      meetingDateInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      meetingDateInputRef.current?.focus();
+      setHighlightSchedule(true);
+      window.setTimeout(() => setHighlightSchedule(false), 1800);
+    }, 100);
+  };
+
+  const handleConfirmNotInterested = () => {
+    const nextDraft = buildQuickNotInterestedOutcome(
+      draft,
+      selectedChannel,
+      activeUser,
+      lostReasonInput
+    );
+    setIsPromptingLostReason(false);
+    setLostReasonInput('');
+    commitImmediateUpdate(nextDraft, 'Lead marcado como Perdido com motivo registrado.');
+  };
+
+  const handleRegisterInteraction = () => {
+    const cleanText = interactionText.trim();
+    if (!cleanText) return;
+    const newLog: ServiceLog = {
+      id: generateUuid(),
+      timestamp: formatCurrentTimestampBR(),
+      author: activeUser || draft.owner || 'Cláudio',
+      contactType: selectedChannel,
+      targetStatus,
+      content: cleanText,
+    };
+    const nextDraft: Lead = {
+      ...draft,
+      status: targetStatus,
+      callCount: (Number(draft.callCount) || 0) + 1,
+      serviceLogs: [newLog, ...serviceLogs],
+    };
+    setInteractionText('');
+    commitImmediateUpdate(nextDraft, 'Interação salva no histórico!');
+  };
+
+  const handleDeleteServiceLog = (logId: string) => {
+    const nextDraft: Lead = {
+      ...draft,
+      serviceLogs: serviceLogs.filter((l) => l.id !== logId),
+    };
+    commitImmediateUpdate(nextDraft, 'Registro de atendimento removido.');
+  };
+
+  const handleSaveBriefing = () => {
+    commitImmediateUpdate({ ...draft }, 'Diagnóstico & Briefing inicial salvos!');
+    setIsEditingBriefing(false);
+  };
+
   const handleConfirmCancelMeeting = () => {
     const reasonText = cancelReason.trim() || 'Cliente desmarcou';
-    const logContent = `❌ Reunião cancelada (Motivo: ${reasonText})`;
     const newLog: ServiceLog = {
       id: generateUuid(),
       timestamp: formatCurrentTimestampBR(),
       author: activeUser || draft.owner,
       contactType: 'Pessoal',
       targetStatus: cancelTargetStatus,
-      content: logContent,
+      content: `❌ Reunião cancelada (Motivo: ${reasonText})`,
     };
     const nextDraft: Lead = {
       ...draft,
@@ -344,101 +446,10 @@ function LeadDetailDrawerContent({
       meetingFormat: 'Online / Meet',
       meetingUrl: '',
       prototypeStatus: 'pending',
-      serviceLogs: [newLog, ...(Array.isArray(draft.serviceLogs) ? draft.serviceLogs : [])],
+      serviceLogs: [newLog, ...serviceLogs],
     };
     setIsCancellingMeeting(false);
-    isNotesDirtyRef.current = false;
-    isStatusDirtyRef.current = false;
-    isDetailsDirtyRef.current = false;
-    setDraft(nextDraft);
-    onSave(nextDraft, 'Reunião cancelada com sucesso!');
-  };
-
-  const handleOpenContactForm = (type: ContactType) => {
-    if (activeContactType === type) {
-      setActiveContactType(null);
-      setScheduleInContact(false);
-    } else {
-      setActiveContactType(type);
-      setTargetStatus(draft.status);
-      setScheduleInContact(false);
-      setContactMeetingDate(draft.nextFollowUp || getTodayIsoDate());
-      setContactMeetingTime(draft.meetingTime || '14:00');
-      setContactMeetingFormat(normalizeMeetingFormat(draft.meetingFormat));
-      setContactText(
-        type === 'Ligação'
-          ? 'Ligação realizada com o decisor.'
-          : type === 'WhatsApp'
-            ? 'Contato iniciado via WhatsApp.'
-            : 'Reunião ou visita presencial realizada.'
-      );
-    }
-  };
-
-  const handleToggleScheduleInContact = () => {
-    const nextVal = !scheduleInContact;
-    setScheduleInContact(nextVal);
-    if (nextVal) {
-      setTargetStatus('Reunião / Proposta');
-    } else {
-      setTargetStatus(draft.status);
-    }
-  };
-
-  const notesDirty = draft.notes !== lead.notes;
-
-  const handleSaveNotes = () => {
-    isNotesDirtyRef.current = false;
-    onSave({ ...draft }, 'Anotações salvas e compartilhadas!');
-  };
-
-  const handleSaveContactRecord = () => {
-    if (!activeContactType) return;
-    const isScheduling =
-      (activeContactType === 'Ligação' || activeContactType === 'WhatsApp') &&
-      scheduleInContact &&
-      Boolean(contactMeetingDate);
-    if (!contactText.trim() && !isScheduling) return;
-
-    const nextDraft = appendContactRecordToDraft(
-      draft,
-      activeContactType,
-      contactText,
-      targetStatus,
-      activeUser,
-      isScheduling
-        ? {
-            enabled: true,
-            date: contactMeetingDate,
-            time: contactMeetingTime,
-            format: contactMeetingFormat,
-          }
-        : undefined
-    );
-
-    isNotesDirtyRef.current = false;
-    isStatusDirtyRef.current = false;
-    isDetailsDirtyRef.current = false;
-    setDraft(nextDraft);
-    onSave(
-      nextDraft,
-      isScheduling
-        ? 'Reunião agendada e atendimento registrado no funil!'
-        : 'Atendimento salvo e compartilhado no perfil!'
-    );
-    setActiveContactType(null);
-    setScheduleInContact(false);
-    setContactText('');
-  };
-
-  const handleDeleteServiceLog = (logId: string) => {
-    const nextDraft: Lead = {
-      ...draft,
-      serviceLogs: serviceLogs.filter((l) => l.id !== logId),
-    };
-    isNotesDirtyRef.current = false;
-    setDraft(nextDraft);
-    onSave(nextDraft, 'Registro de atendimento removido.');
+    commitImmediateUpdate(nextDraft, 'Reunião cancelada com sucesso!');
   };
 
   const handlePostMeetingOutcome = (
@@ -483,11 +494,7 @@ function LeadDetailDrawerContent({
       serviceLogs: [newLog, ...serviceLogs],
     };
 
-    isNotesDirtyRef.current = false;
-    isStatusDirtyRef.current = false;
-    isDetailsDirtyRef.current = false;
-    setDraft(nextDraft);
-    onSave(
+    commitImmediateUpdate(
       nextDraft,
       outcome === 'won'
         ? 'Parabéns! Venda fechada e salva no funil!'
@@ -497,34 +504,139 @@ function LeadDetailDrawerContent({
     );
   };
 
+  // Right column — Quick Digital Presence link helpers
+  const builtinLinks: Array<{
+    key: BuiltinLinkKey;
+    label: string;
+    placeholder: string;
+    icon: ReactNode;
+    alwaysShow: boolean;
+  }> = [
+    {
+      key: 'websiteUrl',
+      label: 'Site Atual',
+      placeholder: 'https://empresa.com.br',
+      icon: <Globe className="h-3.5 w-3.5 text-sky-400 shrink-0" />,
+      alwaysShow: true,
+    },
+    {
+      key: 'googleBusinessUrl',
+      label: 'Google Meu Negócio',
+      placeholder: 'https://maps.google.com/...',
+      icon: <MapPin className="h-3.5 w-3.5 text-orange-400 shrink-0" />,
+      alwaysShow: true,
+    },
+    {
+      key: 'instagramUrl',
+      label: 'Instagram',
+      placeholder: 'https://instagram.com/perfil',
+      icon: <Instagram className="h-3.5 w-3.5 text-pink-400 shrink-0" />,
+      alwaysShow: true,
+    },
+    {
+      key: 'facebookUrl',
+      label: 'Facebook',
+      placeholder: 'https://facebook.com/pagina',
+      icon: <Share2 className="h-3.5 w-3.5 text-blue-400 shrink-0" />,
+      alwaysShow: true,
+    },
+    {
+      key: 'otherSocialUrl',
+      label: 'Outro Link',
+      placeholder: 'https://...',
+      icon: <Link2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />,
+      alwaysShow: Boolean(draft.otherSocialUrl?.trim()),
+    },
+  ];
+
+  const handleOpenBuiltinEditor = (key: BuiltinLinkKey) => {
+    setIsAddingCustomLink(false);
+    setEditingCustomLinkId(null);
+    setEditingBuiltinLink(key);
+    setBuiltinLinkInput(draft[key] || '');
+  };
+
+  const handleSaveBuiltinLink = () => {
+    if (!editingBuiltinLink) return;
+    const trimmed = builtinLinkInput.trim();
+    updateDraftFields({ [editingBuiltinLink]: trimmed } as Partial<Lead>);
+    setEditingBuiltinLink(null);
+    setBuiltinLinkInput('');
+  };
+
+  const handleStartAddCustomLink = () => {
+    setEditingBuiltinLink(null);
+    setEditingCustomLinkId(null);
+    setIsAddingCustomLink(true);
+    setNewCustomLabel('');
+    setNewCustomUrl('');
+  };
+
+  const handleSaveNewCustomLink = () => {
+    const cleanUrl = newCustomUrl.trim();
+    if (!cleanUrl) return;
+    const cleanLabel = newCustomLabel.trim() || 'Link';
+    const nextLinks: CustomLeadLink[] = [
+      ...customLinks,
+      { id: generateUuid(), label: cleanLabel, url: cleanUrl },
+    ];
+    updateDraftFields({ customLinks: nextLinks });
+    setIsAddingCustomLink(false);
+    setNewCustomLabel('');
+    setNewCustomUrl('');
+  };
+
+  const handleOpenEditCustomLink = (item: CustomLeadLink) => {
+    setEditingBuiltinLink(null);
+    setIsAddingCustomLink(false);
+    setEditingCustomLinkId(item.id);
+    setEditingCustomLabel(item.label);
+    setEditingCustomUrl(item.url);
+  };
+
+  const handleSaveEditedCustomLink = () => {
+    if (!editingCustomLinkId) return;
+    const cleanUrl = editingCustomUrl.trim();
+    const cleanLabel = editingCustomLabel.trim() || 'Link';
+    const nextLinks = cleanUrl
+      ? customLinks.map((c) =>
+          c.id === editingCustomLinkId ? { ...c, label: cleanLabel, url: cleanUrl } : c
+        )
+      : customLinks.filter((c) => c.id !== editingCustomLinkId);
+    updateDraftFields({ customLinks: nextLinks });
+    setEditingCustomLinkId(null);
+  };
+
+  const handleRemoveCustomLink = (id: string) => {
+    updateDraftFields({ customLinks: customLinks.filter((c) => c.id !== id) });
+    if (editingCustomLinkId === id) {
+      setEditingCustomLinkId(null);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.companyName.trim()) return;
 
-    const isScheduling =
-      Boolean(activeContactType) &&
-      (activeContactType === 'Ligação' || activeContactType === 'WhatsApp') &&
-      scheduleInContact &&
-      Boolean(contactMeetingDate);
-
-    const finalDraft =
-      activeContactType && (contactText.trim() || isScheduling)
-        ? appendContactRecordToDraft(
-            draft,
-            activeContactType,
-            contactText,
-            targetStatus,
-            activeUser,
-            isScheduling
-              ? {
-                  enabled: true,
-                  date: contactMeetingDate,
-                  time: contactMeetingTime,
-                  format: contactMeetingFormat,
-                }
-              : undefined
-          )
-        : draft;
+    const cleanInteraction = interactionText.trim();
+    const finalDraft: Lead = cleanInteraction
+      ? {
+          ...draft,
+          status: targetStatus,
+          callCount: (Number(draft.callCount) || 0) + 1,
+          serviceLogs: [
+            {
+              id: generateUuid(),
+              timestamp: formatCurrentTimestampBR(),
+              author: activeUser || draft.owner || 'Cláudio',
+              contactType: selectedChannel,
+              targetStatus,
+              content: cleanInteraction,
+            },
+            ...serviceLogs,
+          ],
+        }
+      : draft;
 
     isNotesDirtyRef.current = false;
     isStatusDirtyRef.current = false;
@@ -533,1131 +645,926 @@ function LeadDetailDrawerContent({
     onClose();
   };
 
+  // High-contrast styling tokens (Pure White text, #070709 canvas, #15151B cards, #2E2E38 borders)
+  const cardClass = 'rounded-xl border border-[#2E2E38] bg-[#15151B] p-4 flex flex-col gap-3 shrink-0';
   const inputClass =
-    'w-full rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
-  const labelClass = 'block text-[11px] font-medium text-zinc-300 mb-0.5 truncate';
+    'w-full rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
+  const labelClass = 'block text-xs font-semibold text-white mb-1 truncate';
   const telHref = draft.phone ? `tel:${draft.phone.replace(/[^\d+]/g, '')}` : null;
-
-  const renderLinkButton = (raw: string, label: string) => {
-    const href = normalizeExternalUrl(raw);
-    if (!href) return null;
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`Abrir ${label}`}
-        className="inline-flex items-center gap-1 text-[11px] text-orange-400 hover:text-orange-300 hover:underline shrink-0"
-      >
-        <ExternalLink className="h-3 w-3" />
-        <span>Abrir</span>
-      </a>
-    );
-  };
+  const addressFilled = Boolean(draft.clientAddress?.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-lead-title"
-        className="w-[90vw] h-[90vh] max-w-[1650px] max-h-[960px] bg-[#111114] border border-zinc-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-      >
-        {/* Top Header: Company Info + Large Prominent Decisor & Contact Phone */}
-        <div className="px-5 py-3 border-b border-zinc-800 bg-[#09090B]/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h2
-                id="modal-lead-title"
-                className="font-display text-base sm:text-lg font-bold tracking-tight text-zinc-100 truncate"
-              >
-                {draft.companyName || 'Detalhes do Lead'}
-              </h2>
-              <span className="text-xs font-semibold text-[#F97316] whitespace-nowrap">
-                {draft.status}
-              </span>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-lead-title"
+      data-testid="lead-detail-fullscreen-modal"
+      className="fixed inset-0 w-screen h-screen z-50 flex flex-col bg-[#070709] text-white overflow-hidden"
+    >
+      {/* Fixed Compact Top Bar (64px) */}
+      <header className="min-h-[64px] shrink-0 px-4 sm:px-6 py-2.5 border-b border-[#2E2E38] bg-[#0D0D12] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        {/* Left: Company Name + Stage Badge + Responsible Partner (+ mobile close btn) */}
+        <div className="flex items-start justify-between gap-2.5 min-w-0 lg:max-w-[42%]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-[#15151B] border border-[#2E2E38] flex items-center justify-center shrink-0">
+              <Building2 className="h-4 w-4 text-[#F97316]" />
             </div>
-            <p className="text-[11px] text-zinc-400 mt-0.5 truncate">
-              Criado em {formatDateBR(draft.createdAt)} · Atualizado em {formatDateBR(draft.updatedAt)} · Resp.: {draft.owner}
-            </p>
-          </div>
-
-          {/* Large Eye-Catching Decisor & Contact Phone Banner */}
-          <div className="w-full lg:w-auto max-w-full flex flex-wrap items-center gap-2.5 sm:gap-5 rounded-xl border border-orange-500/35 bg-[#18181B] px-3 sm:px-4 py-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-lg bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0">
-                <User className="h-4 w-4 text-[#F97316]" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Decisor
-                </span>
-                <span
-                  data-testid="lead-hero-decisor"
-                  className="block font-display text-base sm:text-xl font-bold text-white leading-tight truncate max-w-[220px]"
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2
+                  id="modal-lead-title"
+                  className="font-display text-base sm:text-xl font-bold tracking-tight text-white truncate"
                 >
-                  {draft.contactName.trim() || 'Não informado'}
+                  {draft.companyName || 'Detalhes do Lead'}
+                </h2>
+                <span className="inline-flex items-center rounded-md border border-[#F97316]/50 bg-orange-500/15 px-2 py-0.5 text-[11px] font-bold text-orange-300 whitespace-nowrap shrink-0">
+                  {draft.status}
                 </span>
               </div>
-            </div>
-
-            <div className="hidden sm:block h-8 w-px bg-zinc-700" aria-hidden="true" />
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                <Phone className="h-4 w-4 text-emerald-400" />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Telefone para Contato
-                </span>
-                {telHref ? (
-                  <a
-                    href={telHref}
-                    data-testid="lead-hero-phone"
-                    className="block font-mono tabular-nums text-base sm:text-xl font-bold text-[#F97316] hover:text-orange-300 leading-tight whitespace-nowrap transition-colors"
-                  >
-                    {draft.phone}
-                  </a>
-                ) : (
-                  <span
-                    data-testid="lead-hero-phone"
-                    className="block font-mono text-base sm:text-lg font-semibold text-zinc-400 leading-tight"
-                  >
-                    Sem telefone
-                  </span>
-                )}
+              <div className="text-xs text-[#E4E4E7] flex items-center gap-2 truncate">
+                <span>Responsável: <strong className="text-white">{draft.owner}</strong></span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">Atualizado em {formatDateBR(draft.updatedAt)}</span>
               </div>
             </div>
-
-            {whatsappUrl && (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Chamar no WhatsApp"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span className="hidden md:inline">WhatsApp</span>
-              </a>
-            )}
-
-            {onGenerateQuote && (
-              <button
-                type="button"
-                onClick={() => onGenerateQuote(draft)}
-                data-testid="lead-generate-quote-btn"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/50 bg-[#F97316] hover:bg-[#EA580C] text-white px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-              >
-                <FileText className="h-4 w-4" />
-                <span>Gerar Orçamento / Proposta PDF</span>
-              </button>
-            )}
           </div>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar detalhes do lead"
-            className="p-2 rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer transition-colors shrink-0"
+            className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-zinc-500 p-2 text-white cursor-pointer transition-colors shrink-0"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Form Content + Pinned Footer */}
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden modal-scroll p-4 sm:p-5 flex flex-col lg:grid lg:grid-cols-10 gap-4 sm:gap-5">
-            {/* Left Column: 40% (lg:col-span-4) - Contact Action Buttons + Next Call Return + Service Logs History */}
-            <div className="shrink-0 lg:shrink lg:col-span-4 lg:h-full lg:overflow-y-auto lg:pr-2 lg:pb-6 modal-scroll flex flex-col gap-2.5 lg:min-h-0">
-              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
-                    Registrar Contato & Evolução
-                  </span>
-                  <span className="font-mono tabular-nums text-xs text-orange-400 font-bold">
-                    Total: {draft.callCount}
-                  </span>
+        {/* Center/Right: Decisor (inline editable) + Highlighted Phone + Green WhatsApp Button */}
+        <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-5">
+          {/* Inline Editable Decisor */}
+          <div className="flex items-center gap-2 min-w-0">
+            <User className="h-4 w-4 text-[#F97316] shrink-0" />
+            <div className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#E4E4E7]">
+                Decisor
+              </span>
+              {isEditingHeroDecisor ? (
+                <div className="flex items-center gap-1">
+                  <input
+                    ref={heroDecisorInputRef}
+                    type="text"
+                    value={draft.contactName}
+                    onChange={(e) => updateDraftFields({ contactName: e.target.value })}
+                    onBlur={() => setIsEditingHeroDecisor(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        setIsEditingHeroDecisor(false);
+                      }
+                    }}
+                    placeholder="Nome do decisor..."
+                    className="w-44 rounded-md border border-[#F97316] bg-[#15151B] px-2 py-0.5 text-sm font-bold text-white focus:outline-none"
+                  />
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingHeroDecisor(true)}
+                  title="Clique para editar o nome do decisor"
+                  data-testid="lead-hero-decisor"
+                  className="group inline-flex items-center gap-1.5 text-left font-display text-sm sm:text-lg font-bold text-white hover:text-orange-300 transition-colors cursor-pointer truncate max-w-[200px] sm:max-w-[220px]"
+                >
+                  <span className="truncate">{draft.contactName.trim() || 'Não informado'}</span>
+                  <Pencil className="h-3 w-3 text-[#E4E4E7] opacity-70 group-hover:opacity-100 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
 
-                {/* 3 Clickable Contact Type Counters */}
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenContactForm('Ligação')}
-                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      activeContactType === 'Ligação'
-                        ? 'bg-orange-500 text-white border-orange-400'
-                        : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
-                    }`}
-                  >
-                    <Phone className="h-3.5 w-3.5 shrink-0" />
-                    <span>Ligação</span>
-                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
-                      ({callLogsCount})
-                    </span>
-                  </button>
+          <div className="hidden sm:block h-7 w-px bg-[#2E2E38]" aria-hidden="true" />
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenContactForm('WhatsApp')}
-                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      activeContactType === 'WhatsApp'
-                        ? 'bg-emerald-600 text-white border-emerald-500'
-                        : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
-                    }`}
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>WhatsApp</span>
-                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
-                      ({whatsappLogsCount})
-                    </span>
-                  </button>
+          {/* Prominent Phone */}
+          <div className="flex items-center gap-2">
+            <Phone className="h-4 w-4 text-emerald-400 shrink-0" />
+            <div>
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#E4E4E7]">
+                Telefone
+              </span>
+              {telHref ? (
+                <a
+                  href={telHref}
+                  data-testid="lead-hero-phone"
+                  className="block font-mono tabular-nums text-base sm:text-lg font-bold text-orange-400 hover:text-orange-300 leading-tight whitespace-nowrap transition-colors"
+                >
+                  {draft.phone}
+                </a>
+              ) : (
+                <span
+                  data-testid="lead-hero-phone"
+                  className="block font-mono text-sm font-semibold text-[#E4E4E7] leading-tight"
+                >
+                  Sem telefone
+                </span>
+              )}
+            </div>
+          </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenContactForm('Pessoal')}
-                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                      activeContactType === 'Pessoal'
-                        ? 'bg-amber-600 text-white border-amber-500'
-                        : 'bg-[#18181B] border-zinc-800 text-zinc-200 hover:bg-zinc-800 hover:border-zinc-700'
-                    }`}
-                  >
-                    <Users className="h-3.5 w-3.5 shrink-0" />
-                    <span>Pessoal</span>
-                    <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-80">
-                      ({personalLogsCount})
-                    </span>
-                  </button>
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="lead-header-whatsapp-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>WhatsApp</span>
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar detalhes do lead"
+            data-testid="lead-modal-close-btn"
+            className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-zinc-500 px-3 py-2 text-xs font-semibold text-white cursor-pointer transition-colors shrink-0"
+          >
+            <X className="h-4 w-4" />
+            <span>Fechar</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Form + Split 50/50 Body + Fixed Footer */}
+      <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#2E2E38] overflow-y-auto lg:overflow-hidden">
+          {/* LEFT COLUMN (50%): MOTOR DE PROSPEÇÃO, REUNIÃO E VENDAS */}
+          <div
+            data-testid="lead-modal-left-col"
+            className="lg:h-full lg:overflow-y-auto modal-scroll p-5 sm:p-6 space-y-5"
+          >
+            {/* BLOCO 1 (Sempre Visível): CONTATO & EVOLUÇÃO RÁPIDA */}
+            <section
+              data-testid="block-quick-contact"
+              className={cardClass}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Phone className="h-4 w-4 text-[#F97316] shrink-0" />
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                    Contato & Evolução Rápida
+                  </h3>
                 </div>
+                <span className="font-mono tabular-nums text-xs font-bold text-orange-400 whitespace-nowrap">
+                  Total: {draft.callCount}
+                </span>
               </div>
 
-              {/* Active Contact Input Form */}
-              {activeContactType && (
-                <div className="rounded-xl border border-orange-500/40 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-orange-400">
-                      Novo Registro de {activeContactType} ({activeUser})
+              {/* Channel Selector */}
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      channel: 'Ligação' as const,
+                      icon: <Phone className="h-3.5 w-3.5 shrink-0" />,
+                      count: callLogsCount,
+                      activeStyle: 'bg-[#F97316] border-[#F97316] text-white',
+                    },
+                    {
+                      channel: 'WhatsApp' as const,
+                      icon: <MessageCircle className="h-3.5 w-3.5 shrink-0" />,
+                      count: whatsappLogsCount,
+                      activeStyle: 'bg-emerald-600 border-emerald-500 text-white',
+                    },
+                    {
+                      channel: 'Pessoal' as const,
+                      icon: <Users className="h-3.5 w-3.5 shrink-0" />,
+                      count: personalLogsCount,
+                      activeStyle: 'bg-amber-600 border-amber-500 text-white',
+                    },
+                  ]
+                ).map((item) => {
+                  const active = selectedChannel === item.channel;
+                  return (
+                    <button
+                      key={item.channel}
+                      type="button"
+                      onClick={() => setSelectedChannel(item.channel)}
+                      className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                        active
+                          ? item.activeStyle
+                          : 'bg-[#0D0D12] border-[#2E2E38] text-white hover:border-zinc-500'
+                      }`}
+                    >
+                      {item.icon}
+                      <span className="truncate">{item.channel === 'Pessoal' ? 'Presencial' : item.channel}</span>
+                      <span className="font-mono tabular-nums text-[10px] sm:text-[11px] opacity-90 shrink-0">
+                        ({item.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 1-Click Quick Outcome Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="quick-outcome-no-answer"
+                  onClick={handleQuickNoAnswer}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-amber-500/70 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <PhoneOff className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>Não atendeu (+2d)</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="quick-outcome-call-later"
+                  onClick={handleQuickCallLater}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-500/70 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <Clock className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                  <span>Pediu retorno depois</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="quick-outcome-positive"
+                  onClick={handleQuickPositiveInterest}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-3 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>Interesse / Agendar Reunião</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="quick-outcome-lost"
+                  onClick={() => setIsPromptingLostReason((prev) => !prev)}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-600/15 hover:bg-red-600/25 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />
+                  <span>Sem interesse</span>
+                </button>
+              </div>
+
+              {/* Inline Prompt for "Sem interesse" */}
+              {isPromptingLostReason && (
+                <div
+                  data-testid="lost-reason-panel"
+                  className="rounded-lg border border-red-500/50 bg-[#0D0D12] p-3 flex flex-col gap-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-white">
+                      Informe o motivo para mover para Perdido:
                     </span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveContactType(null);
-                        setScheduleInContact(false);
-                      }}
-                      aria-label="Fechar registro de contato"
-                      className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                      onClick={() => setIsPromptingLostReason(false)}
+                      className="text-[#E4E4E7] hover:text-white cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <div>
-                    <label htmlFor="contact-text" className={labelClass}>
-                      Detalhes do Contato / Atendimento
-                    </label>
-                    <textarea
-                      id="contact-text"
-                      rows={2}
-                      value={contactText}
-                      onChange={(e) => setContactText(e.target.value)}
-                      placeholder="Descreva o que foi conversado..."
-                      className="w-full rounded-md border border-zinc-800 bg-[#111114] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none resize-none"
-                    />
-                  </div>
-
-                  {/* Feature 2: Smart Scheduling Toggle for Ligação / WhatsApp */}
-                  {(activeContactType === 'Ligação' || activeContactType === 'WhatsApp') && (
-                    <div
-                      className={`rounded-lg border p-2.5 transition-colors ${
-                        scheduleInContact
-                          ? 'border-orange-500/50 bg-orange-950/20'
-                          : 'border-zinc-800 bg-[#111114]'
-                      }`}
-                    >
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={scheduleInContact}
-                          onChange={handleToggleScheduleInContact}
-                          className="h-4 w-4 rounded border-zinc-700 bg-[#09090B] accent-[#F97316] cursor-pointer"
-                        />
-                        <span className="text-xs font-semibold text-zinc-100">
-                          📅 Agendar Reunião nesta interação
-                        </span>
-                      </label>
-
-                      {scheduleInContact && (
-                        <div className="mt-2.5 flex flex-col gap-2">
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label htmlFor="contact-meeting-date" className={labelClass}>
-                                Data da Reunião
-                              </label>
-                              <input
-                                id="contact-meeting-date"
-                                type="date"
-                                value={contactMeetingDate}
-                                onChange={(e) => setContactMeetingDate(e.target.value)}
-                                className={inputClass}
-                              />
-                            </div>
-                            <div>
-                              <label htmlFor="contact-meeting-time" className={labelClass}>
-                                Horário
-                              </label>
-                              <input
-                                id="contact-meeting-time"
-                                type="time"
-                                value={contactMeetingTime}
-                                onChange={(e) => setContactMeetingTime(e.target.value)}
-                                className={inputClass}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-6 gap-1">
-                            {MEETING_TIME_SHORTCUTS.map((slot) => (
-                              <button
-                                key={slot}
-                                type="button"
-                                onClick={() => setContactMeetingTime(slot)}
-                                className={`px-1 py-0.5 text-center rounded text-[11px] font-mono tabular-nums border cursor-pointer ${
-                                  contactMeetingTime === slot
-                                    ? 'bg-[#F97316] text-white border-[#F97316]'
-                                    : 'bg-[#09090B] border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                                }`}
-                              >
-                                {slot}
-                              </button>
-                            ))}
-                          </div>
-
-                          <div>
-                            <span className={labelClass}>Formato da Reunião</span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {MEETING_FORMATS.map((fmt) => (
-                                <button
-                                  key={fmt}
-                                  type="button"
-                                  onClick={() => setContactMeetingFormat(fmt)}
-                                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-colors ${
-                                    contactMeetingFormat === fmt
-                                      ? 'bg-orange-500/20 border-orange-500 text-orange-200'
-                                      : 'bg-[#09090B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                                  }`}
-                                >
-                                  {fmt}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          <p className="text-[11px] text-orange-300/90">
-                            Ao salvar: move para <strong>Reunião / Proposta</strong> e define modelo como <strong>Pendente</strong>.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {!scheduleInContact && (
-                    <div>
-                      <label htmlFor="target-status" className={labelClass}>
-                        Avançar / Marcar Etapa no Funil
-                      </label>
-                      <select
-                        id="target-status"
-                        value={targetStatus}
-                        onChange={(e) => setTargetStatus(e.target.value as LeadStatus)}
-                        className="w-full rounded-md border border-zinc-800 bg-[#111114] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none cursor-pointer"
-                      >
-                        {LEAD_STATUSES.map((st) => (
-                          <option key={st} value={st} className="bg-[#18181B] text-zinc-100">
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveContactType(null);
-                        setScheduleInContact(false);
-                      }}
-                      className="px-3 py-1.5 rounded-md border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-zinc-100 cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSaveContactRecord}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <CalendarPlus className="h-3.5 w-3.5" />
-                      <span>
-                        {scheduleInContact ? 'Agendar e Salvar' : 'Salvar e Atualizar Funil'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Próximo Retorno (Ligação / WhatsApp) Card */}
-              <div className="rounded-xl border border-blue-500/30 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <Phone className="h-3.5 w-3.5 text-blue-400 shrink-0" />
-                    <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider truncate">
-                      Próximo Retorno (Ligação / WhatsApp)
-                    </span>
-                  </div>
-                  {draft.nextCallDate && (
-                    <button
-                      type="button"
-                      onClick={() => updateDraftFields({ nextCallDate: '', nextCallTime: '', nextCallNote: '' })}
-                      className="text-[11px] text-zinc-400 hover:text-red-400 underline cursor-pointer whitespace-nowrap"
-                    >
-                      Concluir / Limpar
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="next-call-date" className={labelClass}>
-                      Data do Retorno
-                    </label>
-                    <input
-                      id="next-call-date"
-                      type="date"
-                      value={draft.nextCallDate || ''}
-                      onChange={(e) => updateDraftFields({ nextCallDate: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="next-call-time" className={labelClass}>
-                      Horário / Turno
-                    </label>
-                    <input
-                      id="next-call-time"
-                      type="time"
-                      value={draft.nextCallTime || ''}
-                      onChange={(e) => updateDraftFields({ nextCallTime: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-4 gap-1">
-                  {[
-                    { label: 'Amanhã', days: 1 },
-                    { label: '+2d', days: 2 },
-                    { label: '+5d', days: 5 },
-                    { label: 'Próx. Sem.', days: 7 },
-                  ].map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => {
-                        const target = new Date();
-                        target.setDate(target.getDate() + s.days);
-                        updateDraftFields({ nextCallDate: getTodayIsoDate(target) });
-                      }}
-                      className="px-1.5 py-1 rounded border border-zinc-800 bg-[#141418] hover:border-blue-500/50 text-[11px] text-zinc-300 text-center cursor-pointer truncate"
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1">
-                  {[
-                    { label: 'Manhã (09h)', time: '09:00' },
-                    { label: 'Tarde (14h)', time: '14:00' },
-                    { label: '17h', time: '17:00' },
-                  ].map((p) => (
-                    <button
-                      key={p.time}
-                      type="button"
-                      onClick={() => updateDraftFields({ nextCallTime: p.time })}
-                      className={`px-1.5 py-1 rounded border text-[11px] text-center cursor-pointer truncate ${
-                        draft.nextCallTime === p.time
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'border-zinc-800 bg-[#141418] text-zinc-300 hover:border-zinc-700'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div>
-                  <label htmlFor="next-call-note" className={labelClass}>
-                    Motivo / Lembrete Curto
-                  </label>
-                  <input
-                    id="next-call-note"
-                    type="text"
-                    value={draft.nextCallNote || ''}
-                    onChange={(e) => updateDraftFields({ nextCallNote: e.target.value })}
-                    placeholder="Ex: Decisor estava em obra, retornar"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              {/* Service Logs History */}
-              <div className="grow shrink-0 rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2 min-h-[220px]">
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Clock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <h3 className="text-xs font-bold text-zinc-200 uppercase tracking-wider truncate">
-                      Histórico de Atendimentos
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isSavingToSheets && (
-                      <span className="text-[11px] text-orange-400 font-medium whitespace-nowrap">
-                        Salvando...
-                      </span>
-                    )}
-                    <span className="text-xs font-mono tabular-nums text-emerald-400 font-semibold whitespace-nowrap">
-                      {serviceLogs.length} {serviceLogs.length === 1 ? 'registro' : 'registros'}
-                    </span>
-                    {isConnected && onRefreshFromSheets && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {LOST_REASON_PRESETS.map((preset) => (
                       <button
+                        key={preset}
                         type="button"
-                        onClick={onRefreshFromSheets}
-                        disabled={isSyncing || isSavingToSheets}
-                        title="Atualizar histórico da planilha"
-                        aria-label="Atualizar histórico da planilha"
-                        className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 disabled:opacity-50 px-2 py-1 text-[11px] font-medium text-zinc-300 hover:text-zinc-100 cursor-pointer transition-colors"
+                        onClick={() => setLostReasonInput(preset)}
+                        className={`px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
+                          lostReasonInput === preset
+                            ? 'border-red-400 bg-red-500/20 text-white'
+                            : 'border-[#2E2E38] bg-[#15151B] text-[#E4E4E7] hover:text-white'
+                        }`}
                       >
-                        <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin text-orange-400' : ''}`} />
-                        <span>Atualizar</span>
+                        {preset}
                       </button>
-                    )}
+                    ))}
                   </div>
-                </div>
 
-                <div className="flex-1 flex flex-col gap-2">
-                  {(!draft.serviceLogs || draft.serviceLogs.length === 0) ? (
-                    isCorruptedRemoteLogs ? (
-                      <div className="py-6 px-3.5 text-center text-xs text-amber-200/90 border border-amber-500/35 bg-amber-500/10 rounded-lg space-y-1.5">
-                        <p className="font-semibold text-amber-300">
-                          Registros antigos incompatíveis na planilha
-                        </p>
-                        <p className="text-[11px] text-zinc-300 leading-relaxed">
-                          Este lead possui registros gravados antes da correção no formato <code className="font-mono text-amber-300">[object Object]</code>. Se o outro sócio ainda vê os registros no aparelho dele, basta abrir o app atualizado lá ou clicar em <strong className="text-zinc-100">Enviar tudo agora</strong> nas Configurações para restaurá-los na planilha.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="py-10 px-3 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-lg">
-                        Nenhum registro de atendimento realizado. Clique em Ligação, WhatsApp ou Pessoal acima para registrar.
-                      </div>
-                    )
-                  ) : (
-                    draft.serviceLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="rounded-lg border border-zinc-800 bg-[#18181B] p-2.5 flex flex-col gap-1.5 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400 border-b border-zinc-800/80 pb-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono tabular-nums text-emerald-400 font-semibold whitespace-nowrap">
-                              {log.timestamp}
-                            </span>
-                            {log.contactType && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span
-                                  className={`font-semibold whitespace-nowrap ${
-                                    log.contactType === 'Ligação'
-                                      ? 'text-orange-400'
-                                      : log.contactType === 'WhatsApp'
-                                        ? 'text-emerald-400'
-                                        : 'text-amber-400'
-                                  }`}
-                                >
-                                  {log.contactType}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteServiceLog(log.id)}
-                            aria-label={`Remover registro de ${log.timestamp}`}
-                            title="Remover registro"
-                            className="text-zinc-500 hover:text-red-400 cursor-pointer p-0.5 shrink-0"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        {log.scheduledBadge && (
-                          <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-200">
-                            {log.scheduledBadge}
-                          </div>
-                        )}
-                        <p className="text-zinc-100 whitespace-pre-wrap leading-snug">
-                          {log.content}
-                        </p>
-                        <div className="text-[11px] text-zinc-400">
-                          {log.targetStatus && (
-                            <>
-                              Etapa: <span className="text-[#F97316] font-medium">{log.targetStatus}</span> ·{' '}
-                            </>
-                          )}
-                          <span>Por {log.author}</span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: 60% (lg:col-span-6) */}
-            <div className="shrink-0 lg:shrink lg:col-span-6 lg:h-full lg:overflow-y-auto lg:pr-2 pb-6 modal-scroll flex flex-col gap-3 lg:min-h-0">
-              {/* Feature 4: Post-Meeting Quick Action Bar when status === Reunião / Proposta */}
-              {draft.status === 'Reunião / Proposta' && (
-                <div
-                  data-testid="post-meeting-action-bar"
-                  className="rounded-xl border border-emerald-500/35 bg-[#09090B] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0"
-                >
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
-                    Resultado Pós-Reunião
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={lostReasonInput}
+                      onChange={(e) => setLostReasonInput(e.target.value)}
+                      placeholder="Descreva o motivo breve..."
+                      className={`${inputClass} flex-1`}
+                    />
                     <button
                       type="button"
-                      onClick={() => handlePostMeetingOutcome('won')}
-                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1 text-xs font-semibold text-emerald-200 cursor-pointer"
+                      data-testid="confirm-lost-reason-btn"
+                      onClick={handleConfirmNotInterested}
+                      className="rounded-lg bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Fechado / Ganho</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePostMeetingOutcome('proposal_sent')}
-                      className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-2.5 py-1 text-xs font-semibold text-sky-200 cursor-pointer"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      <span>Proposta Enviada</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePostMeetingOutcome('reschedule')}
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 text-xs font-semibold text-amber-200 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Reagendar</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePostMeetingOutcome('lost')}
-                      className="inline-flex items-center gap-1 rounded-md border border-red-500/35 bg-red-500/15 hover:bg-red-500/25 px-2.5 py-1 text-xs font-semibold text-red-200 cursor-pointer"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      <span>Perdido / No-Show</span>
+                      Confirmar Perdido
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Feature 1: Highlight Card — Agendamento & Produção do Modelo */}
-              <div
-                data-testid="meeting-prototype-card"
-                className={`rounded-xl border bg-[#09090B] p-3.5 flex flex-col gap-3 shrink-0 transition-colors ${
-                  highlightSchedule
-                    ? 'border-[#F97316] ring-2 ring-orange-500/30'
-                    : 'border-orange-500/40'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-[#F97316]" />
-                    <span className="text-xs font-bold text-zinc-100 uppercase tracking-wider">
-                      Agendamento & Produção do Modelo
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-zinc-400 hidden sm:inline">
-                    Reunião comercial + esteira do protótipo
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Coluna Esquerda — Dados da Reunião Agendada */}
-                  <div className="flex flex-col gap-2.5 md:border-r md:border-zinc-800/80 md:pr-4">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-                      Dados da Reunião Agendada
-                    </span>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor="ed-followup" className={labelClass}>
-                          Data da Reunião
-                        </label>
-                        <input
-                          ref={meetingDateInputRef}
-                          id="ed-followup"
-                          type="date"
-                          value={draft.nextFollowUp}
-                          onChange={(e) => updateDraftFields({ nextFollowUp: e.target.value })}
-                          className={inputClass}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="ed-meeting-time" className={labelClass}>
-                          Horário
-                        </label>
-                        <input
-                          id="ed-meeting-time"
-                          type="time"
-                          value={draft.meetingTime || ''}
-                          onChange={(e) => updateDraftFields({ meetingTime: e.target.value })}
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Atalhos rápidos de horário */}
-                    <div className="grid grid-cols-6 gap-1">
-                      {MEETING_TIME_SHORTCUTS.map((slot) => (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => updateDraftFields({ meetingTime: slot })}
-                          className={`px-1 py-0.5 text-center rounded text-[11px] font-mono tabular-nums border cursor-pointer transition-colors ${
-                            draft.meetingTime === slot
-                              ? 'bg-[#F97316] text-white border-[#F97316]'
-                              : 'bg-[#18181B] border-zinc-800 text-zinc-300 hover:border-zinc-700'
-                          }`}
-                        >
-                          {slot}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Formato */}
-                    <div>
-                      <span className={labelClass}>Formato</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {MEETING_FORMATS.map((fmt) => {
-                          const active = (draft.meetingFormat || 'Online / Meet') === fmt;
-                          return (
-                            <button
-                              key={fmt}
-                              type="button"
-                              onClick={() => updateDraftFields({ meetingFormat: fmt })}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-colors ${
-                                active
-                                  ? 'bg-orange-500/20 border-orange-500 text-orange-200'
-                                  : 'bg-[#18181B] border-zinc-800 text-zinc-400 hover:text-zinc-200'
-                              }`}
-                            >
-                              {fmt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Link da Reunião */}
-                    <div>
-                      <label htmlFor="ed-meeting-url" className={labelClass}>
-                        Link da Reunião (Meet / Zoom)
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          id="ed-meeting-url"
-                          type="text"
-                          value={draft.meetingUrl || ''}
-                          onChange={(e) => updateDraftFields({ meetingUrl: e.target.value })}
-                          placeholder="https://meet.google.com/..."
-                          className={`${inputClass} flex-1 min-w-0`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleCopyLink('meeting', draft.meetingUrl || '')}
-                          disabled={!draft.meetingUrl?.trim()}
-                          title="Copiar link da reunião"
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 disabled:opacity-40 px-2 py-1.5 text-[11px] font-medium text-zinc-200 cursor-pointer shrink-0"
-                        >
-                          {copiedField === 'meeting' ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          <span>{copiedField === 'meeting' ? 'Copiado' : 'Copiar'}</span>
-                        </button>
-                        {meetingJoinUrl && (
-                          <a
-                            href={meetingJoinUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap shrink-0"
-                          >
-                            <Video className="h-3 w-3" />
-                            <span>Entrar na Call</span>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Botão Enviar Lembrete WhatsApp */}
-                    <div className="flex flex-col gap-2">
-                      {reminderWhatsappUrl ? (
-                        <a
-                          href={reminderWhatsappUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-testid="whatsapp-reminder-btn"
-                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition-colors"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
-                          <span>Enviar Lembrete WhatsApp</span>
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          title="Informe um telefone válido no lead para enviar lembrete"
-                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-800 bg-[#18181B] px-3 py-1.5 text-xs font-medium text-zinc-500 cursor-not-allowed"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>Enviar Lembrete WhatsApp (sem telefone)</span>
-                        </button>
-                      )}
-
-                      {draft.nextFollowUp && (
-                        <button
-                          type="button"
-                          onClick={() => setIsCancellingMeeting(true)}
-                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/10 hover:bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors cursor-pointer"
-                        >
-                          <XCircle className="h-3.5 w-3.5 text-red-400" />
-                          <span>Cancelar Reunião</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Coluna Direita — Esteira do Modelo / Protótipo */}
-                  <div className="flex flex-col gap-2.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                      Esteira do Modelo / Protótipo
-                    </span>
-
-                    {/* Status de Produção do Modelo */}
-                    <div>
-                      <span className={labelClass}>Status de Produção do Modelo</span>
-                      <div className="grid grid-cols-1 gap-1.5">
-                        {(
-                          [
-                            {
-                              value: 'pending',
-                              label: '🔴 Pendente (Criar Modelo)',
-                              activeClass: 'border-red-500/60 bg-red-500/15 text-red-100',
-                            },
-                            {
-                              value: 'in_progress',
-                              label: '🟡 Em Produção',
-                              activeClass: 'border-amber-500/60 bg-amber-500/15 text-amber-100',
-                            },
-                            {
-                              value: 'ready',
-                              label: '🟢 Modelo Pronto para Apresentar',
-                              activeClass: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-100',
-                            },
-                          ] as const
-                        ).map((opt) => {
-                          const isSelected = (draft.prototypeStatus || 'pending') === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => updateDraftFields({ prototypeStatus: opt.value })}
-                              className={`text-left px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors cursor-pointer ${
-                                isSelected
-                                  ? opt.activeClass
-                                  : 'border-zinc-800 bg-[#18181B] text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Link do Modelo / Protótipo (Preview) */}
-                    <div>
-                      <label htmlFor="ed-prototype-url" className={labelClass}>
-                        Link do Modelo / Protótipo (Preview)
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          id="ed-prototype-url"
-                          type="text"
-                          value={draft.prototypeUrl || ''}
-                          onChange={(e) => updateDraftFields({ prototypeUrl: e.target.value })}
-                          placeholder="https://projeto.vercel.app"
-                          className={`${inputClass} flex-1 min-w-0`}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleCopyLink('prototype', draft.prototypeUrl || '')}
-                          disabled={!draft.prototypeUrl?.trim()}
-                          title="Copiar link do modelo"
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 disabled:opacity-40 px-2 py-1.5 text-[11px] font-medium text-zinc-200 cursor-pointer shrink-0"
-                        >
-                          {copiedField === 'prototype' ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          <span>{copiedField === 'prototype' ? 'Copiado' : 'Copiar Link'}</span>
-                        </button>
-                        {prototypePreviewUrl && (
-                          <a
-                            href={prototypePreviewUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 whitespace-nowrap shrink-0"
-                          >
-                            <Layers className="h-3 w-3" />
-                            <span>Abrir Preview</span>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Checklist Rápido Pré-Call */}
-                    <div>
-                      <span className={labelClass}>Checklist Rápido Pré-Call</span>
-                      <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-800 bg-[#111114] p-2">
-                        {(
-                          [
-                            { key: 'auditedSiteGbp', label: 'Site/GBP auditado' },
-                            { key: 'adaptedToNiche', label: 'Modelo adaptado ao nicho' },
-                            { key: 'testedMobile', label: 'Link testado no mobile' },
-                          ] as const
-                        ).map((item) => (
-                          <label
-                            key={item.key}
-                            className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer select-none"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={Boolean(checklist[item.key])}
-                              onChange={(e) =>
-                                updateDraftFields({
-                                  prototypeChecklist: {
-                                    ...checklist,
-                                    [item.key]: e.target.checked,
-                                  },
-                                })
-                              }
-                              className="h-3.5 w-3.5 rounded border-zinc-700 bg-[#09090B] accent-emerald-500 cursor-pointer"
-                            />
-                            <span
-                              className={
-                                checklist[item.key] ? 'text-emerald-300 font-medium' : ''
-                              }
-                            >
-                              {item.label}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Proposta Comercial & Contrato Card */}
-              <LeadProposalContractCard
-                draft={draft}
-                onUpdateDraft={updateDraftFields}
-                onSaveImmediate={(nextLead, toastLabel) => {
-                  isNotesDirtyRef.current = false;
-                  isStatusDirtyRef.current = false;
-                  isDetailsDirtyRef.current = false;
-                  setDraft(nextLead);
-                  onSave(nextLead, toastLabel);
-                }}
-              />
-
-              {/* Anotações do Lead */}
-              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-1.5 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <FileText className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
-                    <label htmlFor="ed-notes" className="text-xs font-bold text-zinc-200 uppercase tracking-wider whitespace-nowrap">
-                      Anotações do Lead
-                    </label>
-                    <span className="hidden sm:inline text-[11px] text-zinc-400 truncate">
-                      · Compartilhado entre sócios
-                    </span>
-                  </div>
+              {/* Observation + Register Interaction */}
+              <div className="flex flex-col gap-2 pt-1 border-t border-[#2E2E38]">
+                <label htmlFor="interaction-note-input" className={labelClass}>
+                  Observação da Interação ({selectedChannel === 'Pessoal' ? 'Presencial' : selectedChannel})
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    id="interaction-note-input"
+                    type="text"
+                    value={interactionText}
+                    onChange={(e) => setInteractionText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleRegisterInteraction();
+                      }
+                    }}
+                    placeholder="O que foi conversado com o cliente nesta tentativa?"
+                    className={`${inputClass} flex-1`}
+                  />
+                  <select
+                    aria-label="Etapa após interação"
+                    value={targetStatus}
+                    onChange={(e) => setTargetStatus(e.target.value as LeadStatus)}
+                    className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-2 text-xs text-white focus:border-[#F97316] focus:outline-none cursor-pointer sm:w-44"
+                  >
+                    {LEAD_STATUSES.map((st) => (
+                      <option key={st} value={st} className="bg-[#15151B] text-white">
+                        {st}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
-                    onClick={handleSaveNotes}
-                    disabled={!notesDirty}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors shrink-0 ${
-                      notesDirty
-                        ? 'bg-[#F97316] hover:bg-[#EA580C] text-white cursor-pointer'
-                        : 'bg-[#18181B] border border-zinc-800 text-zinc-400 cursor-default'
-                    }`}
+                    data-testid="register-interaction-btn"
+                    onClick={handleRegisterInteraction}
+                    disabled={!interactionText.trim()}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-45 px-3.5 py-2 text-xs font-bold text-white cursor-pointer whitespace-nowrap transition-colors"
                   >
-                    <Save className="h-3 w-3" />
-                    <span>{notesDirty ? 'Salvar anotações' : 'Salvo'}</span>
+                    <CalendarPlus className="h-3.5 w-3.5" />
+                    <span>Registrar Interação</span>
                   </button>
                 </div>
-                <textarea
-                  id="ed-notes"
-                  rows={2}
-                  value={draft.notes}
-                  onChange={(e) => {
-                    isNotesDirtyRef.current = true;
-                    setDraft({ ...draft, notes: e.target.value });
-                  }}
-                  placeholder="Digite as anotações do lead..."
-                  className="w-full rounded-md border border-zinc-800 bg-[#111114] px-2.5 py-1.5 text-xs text-zinc-100 leading-relaxed focus:border-orange-500 focus:outline-none resize-y min-h-[50px]"
-                />
+              </div>
+            </section>
+
+            {/* BLOCO 2 (Sempre Visível — Compacto): PRÓXIMO RETORNO (FOLLOW-UP) */}
+            <section
+              data-testid="block-next-return"
+              className={`rounded-xl border bg-[#15151B] p-3 flex flex-col gap-2.5 shrink-0 transition-colors ${
+                highlightFollowUpCard
+                  ? 'border-sky-400 ring-2 ring-sky-500/30'
+                  : 'border-[#2E2E38]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                    Próximo Retorno (Follow-up)
+                  </h3>
+                </div>
+                {draft.nextCallTime && (
+                  <span className="font-mono tabular-nums text-[11px] font-semibold text-sky-300">
+                    Turno: {draft.nextCallTime}
+                  </span>
+                )}
               </div>
 
-              {/* Informações Cadastrais + Multi-Select Diagnostic Tags */}
-              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2.5 shrink-0">
-                <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
-                  Informações Cadastrais & Diagnóstico
-                </span>
+              {/* Linha 1: Data do Retorno + Atalhos + Seletor de Turno */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  ref={nextCallDateInputRef}
+                  id="next-call-date"
+                  aria-label="Data do Retorno"
+                  type="date"
+                  value={draft.nextCallDate || ''}
+                  onChange={(e) => updateDraftFields({ nextCallDate: e.target.value })}
+                  className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white focus:border-[#F97316] focus:outline-none w-36"
+                />
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  <div className="lg:col-span-2">
-                    <label htmlFor="ed-company" className={labelClass}>
-                      Nome da Empresa <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      id="ed-company"
-                      type="text"
-                      required
-                      value={draft.companyName}
-                      onChange={(e) => updateDraftFields({ companyName: e.target.value })}
-                      className={inputClass}
-                    />
+                {[
+                  { label: 'Amanhã', days: 1 },
+                  { label: '+2d', days: 2 },
+                  { label: '+5d', days: 5 },
+                  { label: 'Próx. Sem.', days: 7 },
+                ].map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => {
+                      const target = new Date();
+                      target.setDate(target.getDate() + s.days);
+                      updateDraftFields({ nextCallDate: getTodayIsoDate(target) });
+                    }}
+                    className="px-2 py-1.5 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-400 text-[11px] font-medium text-white cursor-pointer whitespace-nowrap"
+                  >
+                    {s.label}
+                  </button>
+                ))}
+
+                <div className="h-4 w-px bg-[#2E2E38] mx-0.5 hidden sm:block" aria-hidden="true" />
+
+                {[
+                  { label: 'Manhã 09h', time: '09:00' },
+                  { label: 'Tarde 14h', time: '14:00' },
+                  { label: '17h', time: '17:00' },
+                ].map((p) => (
+                  <button
+                    key={p.time}
+                    type="button"
+                    onClick={() => updateDraftFields({ nextCallTime: p.time })}
+                    className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                      draft.nextCallTime === p.time
+                        ? 'bg-sky-600 border-sky-400 text-white'
+                        : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Linha 2: Motivo/Lembrete curto + Botão Concluir Retorno */}
+              <div className="flex items-center gap-2">
+                <input
+                  id="next-call-note"
+                  aria-label="Motivo ou lembrete curto"
+                  type="text"
+                  value={draft.nextCallNote || ''}
+                  onChange={(e) => updateDraftFields({ nextCallNote: e.target.value })}
+                  placeholder="Motivo / lembrete curto (ex: Decisor estava em obra, ligar cedo)"
+                  className="flex-1 min-w-0 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateDraftFields({ nextCallDate: '', nextCallTime: '', nextCallNote: '' })
+                  }
+                  disabled={!draft.nextCallDate && !draft.nextCallTime && !draft.nextCallNote}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-emerald-500 disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+                >
+                  <Check className="h-3 w-3 text-emerald-400" />
+                  <span>Concluir Retorno</span>
+                </button>
+              </div>
+            </section>
+
+            {/* BLOCOS 3 & 4 (Revelação Progressiva após Interesse / Agendados / Proposta / Fechado ou destravamento manual) */}
+            {isMeetingProposalUnlocked && (
+              <>
+                {/* BLOCO 3: REUNIÃO & PRODUÇÃO DO MODELO */}
+                <section
+                  data-testid="meeting-prototype-card"
+                  className={`rounded-xl border bg-[#15151B] p-4 flex flex-col gap-3.5 shrink-0 transition-colors ${
+                    highlightSchedule
+                      ? 'border-[#F97316] ring-2 ring-orange-500/30'
+                      : 'border-[#2E2E38]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-[#F97316] shrink-0" />
+                      <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                        Reunião & Produção do Modelo
+                      </h3>
+                    </div>
+
+                    {draft.status === 'Reunião / Proposta' && (
+                      <div
+                        data-testid="post-meeting-action-bar"
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handlePostMeetingOutcome('won')}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                          <span>Ganho</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePostMeetingOutcome('proposal_sent')}
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-500/50 bg-sky-600/20 hover:bg-sky-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <span>Proposta Enviada</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePostMeetingOutcome('reschedule')}
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-600/20 hover:bg-amber-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3 text-amber-300" />
+                          <span>Reagendar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePostMeetingOutcome('lost')}
+                          className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-600/20 hover:bg-red-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                        >
+                          <XCircle className="h-3 w-3 text-red-400" />
+                          <span>Perdido</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  <div>
-                    <label htmlFor="ed-status" className={labelClass}>
-                      Etapa do Funil
-                    </label>
-                    <select
-                      id="ed-status"
-                      value={draft.status}
-                      onChange={(e) => {
-                        isStatusDirtyRef.current = true;
-                        updateDraftFields({ status: e.target.value as LeadStatus });
-                      }}
-                      className={inputClass}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Sub-bloco A: Reunião Comercial */}
+                    <div className="flex flex-col gap-2.5 md:border-r md:border-[#2E2E38] md:pr-4">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                        Reunião Comercial
+                      </span>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label htmlFor="ed-followup" className={labelClass}>
+                            Data da Reunião
+                          </label>
+                          <input
+                            ref={meetingDateInputRef}
+                            id="ed-followup"
+                            type="date"
+                            value={draft.nextFollowUp}
+                            onChange={(e) => updateDraftFields({ nextFollowUp: e.target.value })}
+                            className={`${inputClass} font-mono tabular-nums`}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="ed-meeting-time" className={labelClass}>
+                            Horário
+                          </label>
+                          <input
+                            id="ed-meeting-time"
+                            type="time"
+                            value={draft.meetingTime || ''}
+                            onChange={(e) => updateDraftFields({ meetingTime: e.target.value })}
+                            className={`${inputClass} font-mono tabular-nums`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-6 gap-1">
+                        {MEETING_TIME_SHORTCUTS.map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => updateDraftFields({ meetingTime: slot })}
+                            className={`px-1 py-1 text-center rounded text-[11px] font-mono tabular-nums border cursor-pointer transition-colors ${
+                              draft.meetingTime === slot
+                                ? 'bg-[#F97316] text-white border-[#F97316]'
+                                : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                            }`}
+                          >
+                            {slot}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div>
+                        <span className={labelClass}>Formato</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {MEETING_FORMATS.map((fmt) => {
+                            const active = (draft.meetingFormat || 'Online / Meet') === fmt;
+                            return (
+                              <button
+                                key={fmt}
+                                type="button"
+                                onClick={() => updateDraftFields({ meetingFormat: fmt })}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-orange-500/20 border-[#F97316] text-white'
+                                    : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white'
+                                }`}
+                              >
+                                {fmt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="ed-meeting-url" className={labelClass}>
+                          Link da Reunião (Meet / Zoom)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="ed-meeting-url"
+                            type="text"
+                            value={draft.meetingUrl || ''}
+                            onChange={(e) => updateDraftFields({ meetingUrl: e.target.value })}
+                            placeholder="https://meet.google.com/..."
+                            className={`${inputClass} flex-1 min-w-0`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink('meeting', draft.meetingUrl || '')}
+                            disabled={!draft.meetingUrl?.trim()}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-white cursor-pointer shrink-0"
+                          >
+                            {copiedField === 'meeting' ? (
+                              <Check className="h-3 w-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            <span>{copiedField === 'meeting' ? 'Copiado' : 'Copiar'}</span>
+                          </button>
+                          {meetingJoinUrl && (
+                            <a
+                              href={meetingJoinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-2 text-[11px] font-bold text-white whitespace-nowrap shrink-0"
+                            >
+                              <Video className="h-3 w-3" />
+                              <span>Entrar</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 pt-1">
+                        {reminderWhatsappUrl ? (
+                          <a
+                            href={reminderWhatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid="whatsapp-reminder-btn"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white transition-colors"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Enviar Lembrete WhatsApp</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs font-medium text-[#E4E4E7] opacity-55 cursor-not-allowed"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Enviar Lembrete WhatsApp (sem telefone)</span>
+                          </button>
+                        )}
+
+                        {draft.nextFollowUp && (
+                          <button
+                            type="button"
+                            onClick={() => setIsCancellingMeeting(true)}
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/15 hover:bg-red-600/25 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors cursor-pointer"
+                          >
+                            <XCircle className="h-3.5 w-3.5 text-red-400" />
+                            <span>Cancelar Reunião</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Sub-bloco B: Esteira do Modelo / Protótipo */}
+                    <div className="flex flex-col gap-2.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                        Esteira do Modelo / Protótipo
+                      </span>
+
+                      <div>
+                        <span className={labelClass}>Status do Protótipo</span>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {(
+                            [
+                              {
+                                value: 'pending',
+                                label: '🔴 Pendente (Criar Modelo)',
+                                activeClass: 'border-red-500 bg-red-500/20 text-white',
+                              },
+                              {
+                                value: 'in_progress',
+                                label: '🟡 Em Produção',
+                                activeClass: 'border-amber-500 bg-amber-500/20 text-white',
+                              },
+                              {
+                                value: 'ready',
+                                label: '🟢 Modelo Pronto para Apresentar',
+                                activeClass: 'border-emerald-500 bg-emerald-500/20 text-white',
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const isSelected = (draft.prototypeStatus || 'pending') === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => updateDraftFields({ prototypeStatus: opt.value })}
+                                className={`text-left px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? opt.activeClass
+                                    : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="ed-prototype-url" className={labelClass}>
+                          Link do Modelo / Protótipo (Preview Vercel)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="ed-prototype-url"
+                            type="text"
+                            value={draft.prototypeUrl || ''}
+                            onChange={(e) => updateDraftFields({ prototypeUrl: e.target.value })}
+                            placeholder="https://projeto.vercel.app"
+                            className={`${inputClass} flex-1 min-w-0`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink('prototype', draft.prototypeUrl || '')}
+                            disabled={!draft.prototypeUrl?.trim()}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-white cursor-pointer shrink-0"
+                          >
+                            {copiedField === 'prototype' ? (
+                              <Check className="h-3 w-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            <span>{copiedField === 'prototype' ? 'Copiado' : 'Copiar'}</span>
+                          </button>
+                          {prototypePreviewUrl && (
+                            <a
+                              href={prototypePreviewUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-2.5 py-2 text-[11px] font-bold text-white whitespace-nowrap shrink-0"
+                            >
+                              <Layers className="h-3 w-3 text-emerald-300" />
+                              <span>Abrir Preview</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className={labelClass}>Checklist Pré-Call</span>
+                        <div className="flex flex-col gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-2.5">
+                          {(
+                            [
+                              { key: 'auditedSiteGbp', label: 'Site/GBP auditado' },
+                              { key: 'adaptedToNiche', label: 'Modelo adaptado ao nicho' },
+                              { key: 'testedMobile', label: 'Link testado no mobile' },
+                            ] as const
+                          ).map((item) => (
+                            <label
+                              key={item.key}
+                              className="flex items-center gap-2 text-xs text-white cursor-pointer select-none"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(checklist[item.key])}
+                                onChange={(e) =>
+                                  updateDraftFields({
+                                    prototypeChecklist: {
+                                      ...checklist,
+                                      [item.key]: e.target.checked,
+                                    },
+                                  })
+                                }
+                                className="h-3.5 w-3.5 rounded border-[#2E2E38] bg-[#070709] accent-emerald-500 cursor-pointer"
+                              />
+                              <span className={checklist[item.key] ? 'text-emerald-300 font-semibold' : 'text-white'}>
+                                {item.label}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* BLOCO 4: PROPOSTA COMERCIAL & CONTRATO (AUTENTIQUE) */}
+                <LeadProposalContractCard
+                  draft={draft}
+                  activeUser={activeUser}
+                  logoUrl={logoUrl}
+                  companyName={companyName}
+                  onUpdateDraft={updateDraftFields}
+                  onSaveImmediate={commitImmediateUpdate}
+                  onGenerateQuote={onGenerateQuote}
+                />
+              </>
+            )}
+
+            {/* BLOCO 5 (Sempre Visível): HISTÓRICO UNIFICADO DE ATENDIMENTOS */}
+            <section
+              data-testid="block-unified-history"
+              className={cardClass}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                    Histórico Unificado de Atendimentos
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {isSavingToSheets && (
+                    <span className="text-[11px] text-orange-400 font-semibold whitespace-nowrap">
+                      Salvando...
+                    </span>
+                  )}
+                  <span className="text-xs font-mono tabular-nums text-emerald-400 font-bold whitespace-nowrap">
+                    {serviceLogs.length} {serviceLogs.length === 1 ? 'registro' : 'registros'}
+                  </span>
+                  {isConnected && onRefreshFromSheets && (
+                    <button
+                      type="button"
+                      onClick={onRefreshFromSheets}
+                      disabled={isSyncing || isSavingToSheets}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-50 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer transition-colors"
                     >
-                      {LEAD_STATUSES.map((st) => (
-                        <option key={st} value={st} className="bg-[#18181B] text-zinc-100">
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                      <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin text-orange-400' : ''}`} />
+                      <span>Atualizar</span>
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                  <div>
-                    <label htmlFor="ed-owner" className={labelClass}>
-                      Sócio Responsável
-                    </label>
-                    <select
-                      id="ed-owner"
-                      value={draft.owner}
-                      onChange={(e) => updateDraftFields({ owner: e.target.value })}
-                      className={inputClass}
+              {/* Card Fixo de Destaque no Topo do Histórico: DIAGNÓSTICO & BRIEFING INICIAL */}
+              <div
+                data-testid="unified-diagnostic-briefing-card"
+                className="rounded-lg border border-orange-500/40 bg-[#0D0D12] p-3.5 flex flex-col gap-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Sparkles className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
+                    <span className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                      Diagnóstico & Briefing Inicial
+                    </span>
+                  </div>
+                  {!isEditingBriefing ? (
+                    <button
+                      type="button"
+                      data-testid="edit-briefing-btn"
+                      onClick={() => setIsEditingBriefing(true)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#2E2E38] bg-[#15151B] hover:border-[#F97316] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
                     >
-                      {Array.from(new Set([...teamMembers, draft.owner])).map((member) => (
-                        <option key={member} value={member} className="bg-[#18181B] text-zinc-100">
-                          {member}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                      <Edit3 className="h-3 w-3" />
+                      <span>Editar</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingBriefing(false)}
+                        className="rounded-md border border-[#2E2E38] bg-[#15151B] px-2.5 py-1 text-[11px] font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="save-briefing-btn"
+                        onClick={handleSaveBriefing}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                      >
+                        <Save className="h-3 w-3" />
+                        <span>Salvar Briefing</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-                  <div>
-                    <label htmlFor="ed-contact" className={labelClass}>
-                      Nome do Decisor
-                    </label>
-                    <input
-                      id="ed-contact"
-                      type="text"
-                      value={draft.contactName}
-                      onChange={(e) => updateDraftFields({ contactName: e.target.value })}
-                      className={inputClass}
-                    />
+                {!isEditingBriefing ? (
+                  <div className="space-y-1.5 text-xs">
+                    {diagnosticDisplay && (
+                      <p className="text-white leading-relaxed">
+                        <strong className="text-orange-300">Diagnóstico:</strong>{' '}
+                        {diagnosticDisplay}
+                      </p>
+                    )}
+                    {draft.notes?.trim() ? (
+                      <p className="text-white whitespace-pre-wrap leading-relaxed">
+                        <strong className="text-[#E4E4E7]">Briefing / Anotações:</strong>{' '}
+                        {draft.notes.trim()}
+                      </p>
+                    ) : (
+                      !diagnosticDisplay && (
+                        <p className="text-[#E4E4E7]">
+                          Nenhum diagnóstico ou briefing inicial registrado. Clique em Editar para adicionar.
+                        </p>
+                      )
+                    )}
                   </div>
-
-                  <div>
-                    <label htmlFor="ed-phone" className={labelClass}>
-                      Telefone / WhatsApp
-                    </label>
-                    <input
-                      id="ed-phone"
-                      type="text"
-                      value={draft.phone}
-                      onChange={(e) => updateDraftFields({ phone: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="ed-niche" className={labelClass}>
-                      Nicho / Segmento
-                    </label>
-                    <input
-                      id="ed-niche"
-                      type="text"
-                      value={draft.niche}
-                      onChange={(e) => updateDraftFields({ niche: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="ed-value" className={labelClass}>
-                      Valor Estimado (R$)
-                    </label>
-                    <input
-                      id="ed-value"
-                      type="number"
-                      min="0"
-                      step="100"
-                      value={draft.estimatedValue}
-                      onChange={(e) =>
-                        updateDraftFields({
-                          estimatedValue: Math.max(0, Number(e.target.value) || 0),
-                        })
-                      }
-                      className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs font-mono tabular-nums text-zinc-100 focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Feature 4: Multi-select Diagnostic Tags + Free-text Compatibility */}
-                  <div className="sm:col-span-2 lg:col-span-4 flex flex-col gap-1.5">
-                    <label htmlFor="ed-site" className={labelClass}>
-                      Diagnóstico presença atual
-                    </label>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
                     <div className="flex flex-wrap gap-1.5">
                       {DIAGNOSTIC_TAGS.map((tag) => {
                         const isSelected = parsedDiagnostic.selectedTags.includes(tag);
@@ -1671,10 +1578,10 @@ function LeadDetailDrawerContent({
                                 websiteOrSocial: toggleDiagnosticTag(draft.websiteOrSocial, tag),
                               })
                             }
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors ${
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                               isSelected
-                                ? 'bg-orange-500/20 border-orange-500 text-orange-200'
-                                : 'bg-[#18181B] border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                                ? 'bg-orange-500/20 border-[#F97316] text-white'
+                                : 'bg-[#15151B] border-[#2E2E38] text-[#E4E4E7] hover:text-white'
                             }`}
                           >
                             {isSelected ? `✓ ${tag}` : tag}
@@ -1682,8 +1589,8 @@ function LeadDetailDrawerContent({
                         );
                       })}
                     </div>
+
                     <input
-                      id="ed-site"
                       type="text"
                       value={parsedDiagnostic.customText}
                       onChange={(e) =>
@@ -1694,164 +1601,625 @@ function LeadDetailDrawerContent({
                           ),
                         })
                       }
-                      placeholder="Observação livre de diagnóstico (ex: SITE, GBP, Instagram desatualizado)..."
+                      placeholder="Observação complementar de diagnóstico..."
                       className={inputClass}
                     />
+
+                    <textarea
+                      rows={3}
+                      value={draft.notes}
+                      onChange={(e) => {
+                        isNotesDirtyRef.current = true;
+                        setDraft({ ...draft, notes: e.target.value });
+                      }}
+                      placeholder="Briefing inicial e anotações compartilhadas entre os sócios..."
+                      className={`${inputClass} resize-y leading-relaxed`}
+                    />
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Presença Digital & Links */}
-              <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2 shrink-0">
-                <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
-                  Presença Digital & Links
+              {/* Chronological Service Logs */}
+              <div className="flex flex-col gap-2">
+                {serviceLogs.length === 0 ? (
+                  isCorruptedRemoteLogs ? (
+                    <div className="py-5 px-3.5 text-center text-xs text-amber-200 border border-amber-500/40 bg-amber-500/10 rounded-lg space-y-1.5">
+                      <p className="font-bold text-amber-300">
+                        Registros antigos incompatíveis na planilha
+                      </p>
+                      <p className="text-[11px] text-[#E4E4E7] leading-relaxed">
+                        Este lead possui registros antigos no formato <code className="font-mono text-amber-300">[object Object]</code>. Use <strong>Enviar tudo agora</strong> nas Configurações a partir de um aparelho que ainda exiba o histórico.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="py-8 px-3 text-center text-xs text-[#E4E4E7] border border-dashed border-[#2E2E38] rounded-lg">
+                      Nenhum registro de atendimento realizado ainda. Use os botões de resultado rápido acima para registrar o primeiro contato.
+                    </div>
+                  )
+                ) : (
+                  serviceLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-3 flex flex-col gap-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#E4E4E7] border-b border-[#2E2E38] pb-1.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono tabular-nums text-emerald-400 font-bold whitespace-nowrap">
+                            {log.timestamp}
+                          </span>
+                          {log.contactType && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                className={`font-bold whitespace-nowrap ${
+                                  log.contactType === 'Ligação'
+                                    ? 'text-orange-400'
+                                    : log.contactType === 'WhatsApp'
+                                      ? 'text-emerald-400'
+                                      : 'text-amber-300'
+                                }`}
+                              >
+                                {log.contactType === 'Pessoal' ? 'Presencial' : log.contactType}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteServiceLog(log.id)}
+                          aria-label={`Remover registro de ${log.timestamp}`}
+                          title="Remover registro"
+                          className="text-[#E4E4E7] hover:text-red-400 cursor-pointer p-0.5 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      {log.scheduledBadge && (
+                        <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-500/50 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-200">
+                          {log.scheduledBadge}
+                        </div>
+                      )}
+                      <p className="text-white whitespace-pre-wrap leading-relaxed">
+                        {log.content}
+                      </p>
+                      <div className="text-[11px] text-[#E4E4E7]">
+                        {log.targetStatus && (
+                          <>
+                            Etapa: <span className="text-orange-300 font-semibold">{log.targetStatus}</span> ·{' '}
+                          </>
+                        )}
+                        <span>Por <strong className="text-white">{log.author}</strong></span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Manual Unlock Footer Link when Blocks 3 & 4 are still locked */}
+              {!isMeetingProposalUnlocked && (
+                <div className="pt-2 border-t border-[#2E2E38] flex justify-center">
+                  <button
+                    type="button"
+                    data-testid="manual-unlock-meeting-proposal"
+                    onClick={() => setManuallyUnlocked(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E4E4E7] hover:text-orange-300 underline underline-offset-4 cursor-pointer py-1 transition-colors"
+                  >
+                    <Unlock className="h-3.5 w-3.5" />
+                    <span>+ Destravar Reunião e Proposta manualmente</span>
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* RIGHT COLUMN (50%): PRESENÇA DIGITAL & DADOS CADASTRAIS */}
+          <div
+            data-testid="lead-modal-right-col"
+            className="lg:h-full lg:overflow-y-auto modal-scroll p-5 sm:p-6 space-y-5"
+          >
+            {/* BLOCO 1 (Fixo no Topo da Coluna Direita): PRESENÇA DIGITAL & LINKS RÁPIDOS */}
+            <section
+              data-testid="digital-presence-block"
+              className={cardClass}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Globe className="h-4 w-4 text-[#F97316] shrink-0" />
+                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                    Presença Digital & Links Rápidos
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  data-testid="add-custom-link-btn"
+                  onClick={handleStartAddCustomLink}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-[#F97316] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[#F97316]" />
+                  <span>Novo Link</span>
+                </button>
+              </div>
+
+              {/* Compact Visual Link Pills (Built-in + Custom Links) */}
+              <div className="flex flex-wrap items-center gap-2">
+                {builtinLinks
+                  .filter((item) => item.alwaysShow)
+                  .map((item) => {
+                    const rawVal = draft[item.key] || '';
+                    const href = normalizeExternalUrl(rawVal);
+                    const isFilled = Boolean(href);
+
+                    if (isFilled && href) {
+                      return (
+                        <div
+                          key={item.key}
+                          className="inline-flex items-center rounded-lg border border-zinc-500 bg-zinc-800 text-white overflow-hidden"
+                        >
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-testid={`quick-link-open-${item.key}`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 transition-colors whitespace-nowrap"
+                          >
+                            {item.icon}
+                            <span>{item.label}</span>
+                            <ExternalLink className="h-3 w-3 text-orange-300 shrink-0" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenBuiltinEditor(item.key)}
+                            aria-label={`Editar ${item.label}`}
+                            data-testid={`quick-link-edit-${item.key}`}
+                            className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-white hover:bg-zinc-700 cursor-pointer transition-colors"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => handleOpenBuiltinEditor(item.key)}
+                        data-testid={`quick-link-add-${item.key}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#2E2E38] bg-[#0D0D12] opacity-55 hover:opacity-100 hover:border-zinc-400 px-3 py-1.5 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer transition-all whitespace-nowrap"
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                        <Plus className="h-3 w-3 opacity-80" />
+                      </button>
+                    );
+                  })}
+
+                {customLinks.map((custom) => {
+                  const href = normalizeExternalUrl(custom.url);
+                  return (
+                    <div
+                      key={custom.id}
+                      data-testid={`custom-link-pill-${custom.id}`}
+                      className="inline-flex items-center rounded-lg border border-zinc-500 bg-zinc-800 text-white overflow-hidden"
+                    >
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 transition-colors whitespace-nowrap"
+                        >
+                          <Link2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <span>{custom.label}</span>
+                          <ExternalLink className="h-3 w-3 text-orange-300 shrink-0" />
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap">
+                          <Link2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <span>{custom.label}</span>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditCustomLink(custom)}
+                        aria-label={`Editar ${custom.label}`}
+                        className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-white hover:bg-zinc-700 cursor-pointer"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomLink(custom.id)}
+                        aria-label={`Remover ${custom.label}`}
+                        className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-red-400 hover:bg-zinc-700 cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Inline Editor for Built-in Channel URL */}
+              {editingBuiltinLink && (
+                <div
+                  data-testid="inline-builtin-link-editor"
+                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                >
+                  <span className="text-xs font-bold text-white whitespace-nowrap">
+                    {builtinLinks.find((b) => b.key === editingBuiltinLink)?.label}:
+                  </span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={builtinLinkInput}
+                    onChange={(e) => setBuiltinLinkInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveBuiltinLink();
+                      }
+                    }}
+                    placeholder={
+                      builtinLinks.find((b) => b.key === editingBuiltinLink)?.placeholder ||
+                      'https://...'
+                    }
+                    className={`${inputClass} flex-1 min-w-[180px]`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveBuiltinLink}
+                    data-testid="save-builtin-link-btn"
+                    className="rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Salvar URL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingBuiltinLink(null)}
+                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+
+              {/* Inline Editor for Existing Custom Link */}
+              {editingCustomLinkId && (
+                <div
+                  data-testid="inline-custom-link-editor"
+                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={editingCustomLabel}
+                    onChange={(e) => setEditingCustomLabel(e.target.value)}
+                    placeholder="Nome (ex: TikTok)"
+                    className={`${inputClass} w-36`}
+                  />
+                  <input
+                    type="text"
+                    value={editingCustomUrl}
+                    onChange={(e) => setEditingCustomUrl(e.target.value)}
+                    placeholder="https://..."
+                    className={`${inputClass} flex-1 min-w-[180px]`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveEditedCustomLink}
+                    className="rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Atualizar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingCustomLinkId(null)}
+                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+
+              {/* Inline Creator for "+ Novo Link" */}
+              {isAddingCustomLink && (
+                <div
+                  data-testid="new-custom-link-form"
+                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newCustomLabel}
+                    onChange={(e) => setNewCustomLabel(e.target.value)}
+                    placeholder="Nome (ex: TikTok, YouTube, Linktree)"
+                    data-testid="new-custom-link-label"
+                    className={`${inputClass} w-48`}
+                  />
+                  <input
+                    type="text"
+                    value={newCustomUrl}
+                    onChange={(e) => setNewCustomUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSaveNewCustomLink();
+                      }
+                    }}
+                    placeholder="https://..."
+                    data-testid="new-custom-link-url"
+                    className={`${inputClass} flex-1 min-w-[180px]`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveNewCustomLink}
+                    disabled={!newCustomUrl.trim()}
+                    data-testid="save-custom-link-btn"
+                    className="rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-45 px-3 py-2 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Adicionar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingCustomLink(false)}
+                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* BLOCO 2 (Compacto): INFORMAÇÕES CADASTRAIS */}
+            <section
+              data-testid="registration-data-block"
+              className={cardClass}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  Informações Cadastrais
+                </h3>
+                <span className="text-[11px] text-[#E4E4E7]">
+                  Dados principais & faturamento
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  <div>
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <label htmlFor="ed-url-site" className="text-[11px] font-medium text-zinc-300 truncate">
-                        URL do Site
-                      </label>
-                      {renderLinkButton(draft.websiteUrl, 'Site')}
-                    </div>
-                    <input
-                      id="ed-url-site"
-                      type="text"
-                      value={draft.websiteUrl}
-                      onChange={(e) => updateDraftFields({ websiteUrl: e.target.value })}
-                      placeholder="https://empresa.com.br"
-                      className={inputClass}
-                    />
-                  </div>
+              </div>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <label htmlFor="ed-url-gmn" className="text-[11px] font-medium text-zinc-300 truncate">
-                        Google Meu Negócio
-                      </label>
-                      {renderLinkButton(draft.googleBusinessUrl, 'Google Meu Negócio')}
-                    </div>
-                    <input
-                      id="ed-url-gmn"
-                      type="text"
-                      value={draft.googleBusinessUrl}
-                      onChange={(e) => updateDraftFields({ googleBusinessUrl: e.target.value })}
-                      placeholder="https://maps.google.com/..."
-                      className={inputClass}
-                    />
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label htmlFor="ed-company" className={labelClass}>
+                    Nome da Empresa <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    id="ed-company"
+                    type="text"
+                    required
+                    value={draft.companyName}
+                    onChange={(e) => updateDraftFields({ companyName: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <label htmlFor="ed-url-instagram" className="text-[11px] font-medium text-zinc-300 truncate">
-                        Instagram
-                      </label>
-                      {renderLinkButton(draft.instagramUrl, 'Instagram')}
-                    </div>
-                    <input
-                      id="ed-url-instagram"
-                      type="text"
-                      value={draft.instagramUrl}
-                      onChange={(e) => updateDraftFields({ instagramUrl: e.target.value })}
-                      placeholder="https://instagram.com/perfil"
-                      className={inputClass}
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="ed-status" className={labelClass}>
+                    Etapa do Funil
+                  </label>
+                  <select
+                    id="ed-status"
+                    value={draft.status}
+                    onChange={(e) => {
+                      const nextSt = e.target.value as LeadStatus;
+                      isStatusDirtyRef.current = true;
+                      setTargetStatus(nextSt);
+                      updateDraftFields({ status: nextSt });
+                    }}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    {LEAD_STATUSES.map((st) => (
+                      <option key={st} value={st} className="bg-[#15151B] text-white">
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  <div>
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <label htmlFor="ed-url-facebook" className="text-[11px] font-medium text-zinc-300 truncate">
-                        Facebook
-                      </label>
-                      {renderLinkButton(draft.facebookUrl, 'Facebook')}
-                    </div>
-                    <input
-                      id="ed-url-facebook"
-                      type="text"
-                      value={draft.facebookUrl}
-                      onChange={(e) => updateDraftFields({ facebookUrl: e.target.value })}
-                      placeholder="https://facebook.com/pagina"
-                      className={inputClass}
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="ed-owner" className={labelClass}>
+                    Sócio Responsável
+                  </label>
+                  <select
+                    id="ed-owner"
+                    value={draft.owner}
+                    onChange={(e) => updateDraftFields({ owner: e.target.value })}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    {Array.from(new Set([...teamMembers, draft.owner])).map((member) => (
+                      <option key={member} value={member} className="bg-[#15151B] text-white">
+                        {member}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  <div className="sm:col-span-2 lg:col-span-2">
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <label htmlFor="ed-url-other" className="text-[11px] font-medium text-zinc-300 truncate">
-                        Outras mídias
-                      </label>
-                      {renderLinkButton(draft.otherSocialUrl, 'Outras mídias')}
-                    </div>
-                    <input
-                      id="ed-url-other"
-                      type="text"
-                      value={draft.otherSocialUrl}
-                      onChange={(e) => updateDraftFields({ otherSocialUrl: e.target.value })}
-                      placeholder="LinkedIn, TikTok, YouTube..."
-                      className={inputClass}
-                    />
+                <div>
+                  <label htmlFor="ed-contact" className={labelClass}>
+                    Nome do Decisor
+                  </label>
+                  <input
+                    id="ed-contact"
+                    type="text"
+                    value={draft.contactName}
+                    onChange={(e) => updateDraftFields({ contactName: e.target.value })}
+                    placeholder="Nome do responsável"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="ed-phone" className={labelClass}>
+                    Telefone / WhatsApp
+                  </label>
+                  <input
+                    id="ed-phone"
+                    type="text"
+                    value={draft.phone}
+                    onChange={(e) => updateDraftFields({ phone: e.target.value })}
+                    placeholder="(54) 99999-0000"
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="ed-niche" className={labelClass}>
+                    Nicho / Segmento
+                  </label>
+                  <input
+                    id="ed-niche"
+                    type="text"
+                    value={draft.niche}
+                    onChange={(e) => updateDraftFields({ niche: e.target.value })}
+                    placeholder="Ex: Clínica, Advocacia..."
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="ed-value" className={labelClass}>
+                    Valor Estimado (R$)
+                  </label>
+                  <input
+                    id="ed-value"
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={draft.estimatedValue}
+                    onChange={(e) =>
+                      updateDraftFields({
+                        estimatedValue: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="ed-client-email" className={labelClass}>
+                    E-mail Corporativo (Autentique)
+                  </label>
+                  <input
+                    id="ed-client-email"
+                    type="email"
+                    value={draft.clientEmail || ''}
+                    onChange={(e) => updateDraftFields({ clientEmail: e.target.value })}
+                    placeholder="contato@empresa.com.br"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="ed-client-taxid" className={labelClass}>
+                    CPF / CNPJ
+                  </label>
+                  <input
+                    id="ed-client-taxid"
+                    type="text"
+                    inputMode="numeric"
+                    value={draft.clientTaxId || ''}
+                    onChange={(e) =>
+                      updateDraftFields({ clientTaxId: formatCpfCnpjMask(e.target.value) })
+                    }
+                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
+                    className={`${inputClass} font-mono tabular-nums`}
+                  />
+                </div>
+
+                {/* Endereço Resumido: linha única com indicador de preenchido/pendente */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label htmlFor="ed-client-address" className="text-xs font-semibold text-white truncate">
+                      Endereço Resumido
+                    </label>
+                    <span
+                      data-testid="address-status-indicator"
+                      className={`text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+                        addressFilled ? 'text-emerald-400' : 'text-amber-300'
+                      }`}
+                    >
+                      {addressFilled ? '✓ Preenchido' : 'Pendente'}
+                    </span>
                   </div>
+                  <input
+                    id="ed-client-address"
+                    type="text"
+                    value={draft.clientAddress || ''}
+                    onChange={(e) => updateDraftFields({ clientAddress: e.target.value })}
+                    placeholder="Ex: Caxias do Sul / RS ou Rua Júlio de Castilhos, 1250"
+                    className={inputClass}
+                  />
                 </div>
               </div>
-            </div>
+            </section>
           </div>
+        </div>
 
-          {/* Pinned Footer Actions */}
-          <div className="shrink-0 px-5 py-3 border-t border-zinc-800 bg-[#09090B] flex items-center justify-between gap-3">
-            {!confirmingDelete ? (
+        {/* Fixed Bottom Bar (56px) */}
+        <footer className="min-h-[56px] shrink-0 px-3 sm:px-6 py-2.5 border-t border-[#2E2E38] bg-[#0D0D12] flex items-center justify-between gap-2 sm:gap-3">
+          {!confirmingDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Excluir</span>
+              <span className="hidden sm:inline">Excluir Lead</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setConfirmingDelete(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer"
+                onClick={() => {
+                  onDelete(draft.id);
+                  onClose();
+                }}
+                className="rounded-lg bg-red-600 hover:bg-red-500 px-3 py-2 text-xs font-bold text-white cursor-pointer whitespace-nowrap"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Excluir lead</span>
+                Confirmar exclusão
               </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDelete(draft.id);
-                    onClose();
-                  }}
-                  className="rounded-lg bg-red-600 hover:bg-red-500 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                >
-                  Confirmar exclusão
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(false)}
-                  className="text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer px-2"
-                >
-                  Cancelar
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-zinc-100 cursor-pointer transition-colors"
+                onClick={() => setConfirmingDelete(false)}
+                className="text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer px-2 whitespace-nowrap"
               >
-                Fechar
-              </button>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-5 py-1.5 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-xs font-semibold text-white cursor-pointer shadow-md transition-colors"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>Salvar alterações</span>
+                Cancelar
               </button>
             </div>
+          )}
+
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 sm:px-4 py-2 rounded-lg border border-[#2E2E38] bg-[#15151B] text-xs font-semibold text-white hover:border-zinc-500 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <span className="sm:hidden">Fechar</span>
+              <span className="hidden sm:inline">Cancelar / Fechar</span>
+            </button>
+            <button
+              type="submit"
+              data-testid="save-lead-changes-btn"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-xs font-bold text-white cursor-pointer shadow-md transition-colors whitespace-nowrap"
+            >
+              <Save className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">Salvar</span>
+              <span className="hidden sm:inline">Salvar Alterações</span>
+            </button>
           </div>
-        </form>
-      </div>
+        </footer>
+      </form>
 
       {isCancellingMeeting && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-[#111114] p-5 shadow-2xl flex flex-col gap-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#2E2E38] bg-[#15151B] p-5 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
                 <XCircle className="h-4 w-4 text-red-400" />
@@ -1860,7 +2228,7 @@ function LeadDetailDrawerContent({
               <button
                 type="button"
                 onClick={() => setIsCancellingMeeting(false)}
-                className="text-zinc-400 hover:text-white cursor-pointer"
+                className="text-[#E4E4E7] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1868,13 +2236,11 @@ function LeadDetailDrawerContent({
 
             <div className="flex flex-col gap-3">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Motivo do Cancelamento
-                </label>
+                <label className={labelClass}>Motivo do Cancelamento</label>
                 <select
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none cursor-pointer"
+                  className={`${inputClass} cursor-pointer`}
                 >
                   <option value="Cliente desmarcou">Cliente desmarcou</option>
                   <option value="Sem interesse">Sem interesse</option>
@@ -1884,13 +2250,11 @@ function LeadDetailDrawerContent({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
-                  Mover Lead para a Etapa
-                </label>
+                <label className={labelClass}>Mover Lead para a Etapa</label>
                 <select
                   value={cancelTargetStatus}
                   onChange={(e) => setCancelTargetStatus(e.target.value as LeadStatus)}
-                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none cursor-pointer"
+                  className={`${inputClass} cursor-pointer`}
                 >
                   <option value="Interesse / Conversa">Interesse / Conversa</option>
                   <option value="Perdido">Perdido</option>
@@ -1898,18 +2262,18 @@ function LeadDetailDrawerContent({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#2E2E38]">
               <button
                 type="button"
                 onClick={() => setIsCancellingMeeting(false)}
-                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] text-xs font-semibold text-white hover:border-zinc-500 cursor-pointer"
               >
                 Voltar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCancelMeeting}
-                className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white shadow-md cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-bold text-white shadow-md cursor-pointer"
               >
                 Confirmar Cancelamento
               </button>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Lead } from '../types/crm';
 import {
   BORA_SERVICE_CATALOG,
+  buildLeadProposalDocumentQuote,
   buildQuoteFilename,
   buildQuoteServiceLog,
   buildQuoteWhatsAppUrl,
@@ -180,4 +181,42 @@ test('formatValidityLabel calculates preset expiration dates in pt-BR format', (
   assert.equal(formatValidityLabel('2026-05-10', '15', ''), '15 dias (até 25/05/2026)');
   assert.equal(formatValidityLabel('2026-05-10', 'custom', 'Válida até sexta-feira'), 'Válida até sexta-feira');
 });
+
+test('buildLeadProposalDocumentQuote reflects lead custom scopes, notes, and official plan pricing', () => {
+  const customLead: Lead = {
+    id: 'lead-custom-pdf',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-04T10:00:00.000Z',
+    owner: 'Elis',
+    companyName: 'Metalúrgica Alpha',
+    contactName: 'Roberto',
+    phone: '(54) 99123-0000',
+    websiteOrSocial: 'Site Antigo/Ruim',
+    websiteUrl: '',
+    googleBusinessUrl: '',
+    instagramUrl: '',
+    facebookUrl: '',
+    otherSocialUrl: '',
+    niche: 'Indústria',
+    status: 'Agendados',
+    callCount: 2,
+    estimatedValue: 2200,
+    proposalMonthlyFee: 450,
+    proposalScopes: ['Site institucional bilíngue', 'Integração catálogo PDF'],
+    proposalScopeNotes: 'Entrega prioritária em 10 dias.',
+    clientAddress: 'Caxias do Sul / RS',
+    nextFollowUp: '2026-12-10',
+    notes: 'Precisa de catálogo de peças.',
+  };
+
+  const docQuote = buildLeadProposalDocumentQuote(customLead, 'Elis', new Date(2026, 11, 4));
+  const totals = calculateQuoteTotals(docQuote.items);
+  assert.equal(docQuote.leadId, 'lead-custom-pdf');
+  assert.equal(docQuote.clientLocation, 'Caxias do Sul / RS');
+  assert.equal(docQuote.generalNotes, 'Entrega prioritária em 10 dias.');
+  assert.equal(totals.setupTotal, 2200);
+  assert.equal(totals.monthlyTotal, 450);
+  assert.match(docQuote.items[0].deliverables, /Site institucional bilíngue/);
+});
+
 

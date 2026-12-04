@@ -45,7 +45,8 @@ const HEADERS = [
   'clientLegalName',
   'clientTaxId',
   'clientEmail',
-  'clientAddress'
+  'clientAddress',
+  'customLinks'
 ];
 
 function getOrCreateLeadsSheet() {
@@ -199,7 +200,7 @@ function leadToRow(lead, activeHeaders) {
       }
       return '{}';
     }
-    if (key === 'proposalScopes') {
+    if (key === 'proposalScopes' || key === 'customLinks') {
       if (Array.isArray(val)) {
         return JSON.stringify(val);
       }
@@ -220,7 +221,7 @@ function rowToLead(row, activeHeaders) {
     var val = row[i];
     if (key === 'callCount' || key === 'estimatedValue' || key === 'proposalMonthlyFee') {
       obj[key] = Number(val) || 0;
-    } else if (key === 'serviceLogs' || key === 'proposalScopes') {
+    } else if (key === 'serviceLogs' || key === 'proposalScopes' || key === 'customLinks') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
     } else if (key === 'prototypeChecklist') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '{}';

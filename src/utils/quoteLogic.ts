@@ -538,10 +538,80 @@ export function createDraftQuoteFromLead(
     clientCompany: lead.companyName || '',
     clientContact: lead.contactName || '',
     clientPhone: lead.phone || '',
-    clientLocation: 'Caxias do Sul / Região',
+    clientLocation: lead.clientAddress?.trim() || 'Caxias do Sul / Região',
     clientSegment: lead.niche || '',
     diagnosticObjective: buildLeadDiagnosticObjective(lead),
     items,
+  };
+}
+
+export function buildLeadProposalDocumentQuote(
+  lead: Lead,
+  author: string,
+  referenceDate: Date = new Date()
+): QuoteProposal {
+  const base = createDraftQuoteFromLead(lead, [], author, referenceDate);
+  const setupValue = Math.max(0, Number(lead.estimatedValue) || 0);
+  const monthlyFee = Math.max(0, Number(lead.proposalMonthlyFee) || 0);
+  const matchedPlan = findMatchingOfficialPlan(setupValue, monthlyFee);
+  const customScopes = Array.isArray(lead.proposalScopes)
+    ? lead.proposalScopes.map((s) => s.trim()).filter(Boolean)
+    : [];
+
+  let items: QuoteItem[];
+  if (matchedPlan) {
+    const planItems = instantiateCatalogItems(matchedPlan.catalogId);
+    const planDeliverableSet = new Set(matchedPlan.deliverables);
+    const extraDeliverables = customScopes.filter((s) => !planDeliverableSet.has(s));
+    if (extraDeliverables.length > 0 && planItems.length > 0) {
+      const lastIdx = planItems.length - 1;
+      planItems[lastIdx] = {
+        ...planItems[lastIdx],
+        deliverables: [planItems[lastIdx].deliverables, ...extraDeliverables]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    }
+    items = planItems;
+  } else {
+    items = [];
+    if (setupValue > 0 || customScopes.length > 0) {
+      items.push({
+        id: generateUuid(),
+        badge: 'Projeto Web & Presença',
+        title: 'Implementação Digital Personalizada',
+        deliverables:
+          customScopes.length > 0
+            ? customScopes.join('\n')
+            : 'Criação de Site Institucional de Alta Conversão',
+        billingType: 'setup',
+        quantity: 1,
+        unitPrice: setupValue,
+      });
+    }
+    if (monthlyFee > 0) {
+      items.push({
+        id: generateUuid(),
+        badge: 'Recorrência',
+        title: 'Manutenção, Suporte & Gestão Mensal',
+        deliverables:
+          'Hospedagem de Alta Performance, suporte contínuo e otimizações recorrentes.',
+        billingType: 'monthly',
+        quantity: 1,
+        unitPrice: monthlyFee,
+      });
+    }
+    if (items.length === 0) {
+      items = base.items;
+    }
+  }
+
+  return {
+    ...base,
+    title: matchedPlan ? matchedPlan.shortName : base.title,
+    subtitle: matchedPlan ? matchedPlan.subtitle : base.subtitle,
+    items,
+    generalNotes: lead.proposalScopeNotes?.trim() || base.generalNotes,
   };
 }
 

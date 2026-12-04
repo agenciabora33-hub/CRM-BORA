@@ -353,6 +353,8 @@ export default function App() {
         lead={selectedLead}
         teamMembers={settings.teamMembers}
         activeUser={settings.activeUser}
+        logoUrl={settings.logoUrl}
+        companyName={settings.companyName}
         isConnected={isConnected}
         isSyncing={isSyncing}
         isSavingToSheets={isSavingToSheets}

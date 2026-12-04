@@ -330,6 +330,7 @@ export function useCrmStore() {
               hasMeetingColumns: workspace.hasMeetingColumns,
               hasNextCallColumns: workspace.hasNextCallColumns,
               hasProposalColumns: workspace.hasProposalColumns,
+              hasCustomLinksColumn: workspace.hasCustomLinksColumn,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);
@@ -418,6 +419,7 @@ export function useCrmStore() {
         clientTaxId: '',
         clientEmail: '',
         clientAddress: '',
+        customLinks: [],
       };
 
       commitLeads((prev) => [newLead, ...prev]);
@@ -673,6 +675,7 @@ export function useCrmStore() {
               hasMeetingColumns: workspace.hasMeetingColumns,
               hasNextCallColumns: workspace.hasNextCallColumns,
               hasProposalColumns: workspace.hasProposalColumns,
+              hasCustomLinksColumn: workspace.hasCustomLinksColumn,
             })
           );
           reconcileCorruptedRemoteLogs(targetUrl, workspace.unparsedServiceLogIds, localBefore);

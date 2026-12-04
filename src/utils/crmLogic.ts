@@ -1,4 +1,5 @@
 import {
+  CustomLeadLink,
   FollowUpUrgency,
   LEAD_STATUSES,
   Lead,
@@ -1399,6 +1400,36 @@ export function getLastContactInfo(lead: Lead): LastContactInfo | null {
   return null;
 }
 
+export function normalizeCustomLinks(raw: unknown): CustomLeadLink[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        list = parsed;
+      }
+    } catch {
+      return [];
+    }
+  }
+  const result: CustomLeadLink[] = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Record<string, unknown>;
+    const label = String(obj.label ?? '').trim();
+    const url = String(obj.url ?? '').trim();
+    if (!label && !url) continue;
+    result.push({
+      id: String(obj.id || generateUuid()),
+      label: label || 'Link',
+      url,
+    });
+  }
+  return result;
+}
+
 export function normalizeLead(raw: unknown, fallbackOwner: string = 'Cláudio'): Lead {
   if (!raw || typeof raw !== 'object') {
     return normalizeLeadFromRemote({}, fallbackOwner);
@@ -1433,6 +1464,7 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     instagramUrl: String(raw.instagramUrl || ''),
     facebookUrl: String(raw.facebookUrl || ''),
     otherSocialUrl: String(raw.otherSocialUrl || ''),
+    customLinks: normalizeCustomLinks(raw.customLinks),
     niche: String(raw.niche || 'Outro'),
     status: validStatus,
     callCount: Math.max(0, Number(raw.callCount) || 0),
@@ -1492,6 +1524,7 @@ export interface MergeRemoteLeadsOptions {
   hasMeetingColumns?: boolean;
   hasNextCallColumns?: boolean;
   hasProposalColumns?: boolean;
+  hasCustomLinksColumn?: boolean;
 }
 
 export function mergeRemoteLeads(
@@ -1506,6 +1539,7 @@ export function mergeRemoteLeads(
     hasMeetingColumns = true,
     hasNextCallColumns = true,
     hasProposalColumns = true,
+    hasCustomLinksColumn = true,
   } = options;
   const localById = new Map(localLeads.map((lead) => [lead.id, lead]));
 
@@ -1561,6 +1595,12 @@ export function mergeRemoteLeads(
         }
       : {};
 
+    const preserveLocalCustomLinks = !hasCustomLinksColumn
+      ? {
+          customLinks: local.customLinks ?? remote.customLinks ?? [],
+        }
+      : {};
+
     if (localTs > remoteTs) {
       const mergedLogs = mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds);
       return {
@@ -1581,6 +1621,7 @@ export function mergeRemoteLeads(
         ...preserveLocalMeetingFields,
         ...preserveLocalNextCallFields,
         ...preserveLocalProposalFields,
+        ...preserveLocalCustomLinks,
         serviceLogs: mergedLogs,
         callCount: Math.max(
           Number(remote.callCount) || 0,
@@ -1607,6 +1648,7 @@ export function mergeRemoteLeads(
       ...preserveLocalMeetingFields,
       ...preserveLocalNextCallFields,
       ...preserveLocalProposalFields,
+      ...preserveLocalCustomLinks,
       serviceLogs: mergedServiceLogs,
       callCount: Math.max(
         Number(remote.callCount) || 0,
@@ -1697,5 +1739,143 @@ export function mergeLocalMutationWithLatest(
         : Number(queuedLead.callCount) || 0,
   };
 }
+
+export function formatCurrentTimestampBR(now: Date = new Date()): string {
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const year = now.getFullYear();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  return `${day}/${month}/${year} ${hours}:${minutes}`;
+}
+
+export function shouldUnlockMeetingAndProposal(
+  lead: Pick<
+    Lead,
+    | 'status'
+    | 'nextFollowUp'
+    | 'meetingTime'
+    | 'meetingUrl'
+    | 'prototypeUrl'
+    | 'contractStatus'
+    | 'contractUrl'
+  >,
+  manuallyUnlocked: boolean
+): boolean {
+  if (manuallyUnlocked) return true;
+  if (
+    lead.status === 'Agendados' ||
+    lead.status === 'Reunião / Proposta' ||
+    lead.status === 'Fechado (Ganho)'
+  ) {
+    return true;
+  }
+  const hasActiveMeetingDate =
+    Boolean(lead.nextFollowUp?.trim()) &&
+    lead.status !== 'Para Prospectar' &&
+    lead.status !== 'Perdido';
+  if (
+    hasActiveMeetingDate ||
+    lead.meetingTime?.trim() ||
+    lead.meetingUrl?.trim() ||
+    lead.prototypeUrl?.trim() ||
+    lead.contractUrl?.trim() ||
+    (lead.contractStatus && lead.contractStatus !== 'not_sent')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function buildQuickNoAnswerOutcome(
+  lead: Lead,
+  channel: 'Ligação' | 'WhatsApp' | 'Pessoal',
+  author: string,
+  referenceDate: Date = new Date()
+): Lead {
+  const nextDate = new Date(referenceDate);
+  nextDate.setDate(nextDate.getDate() + 2);
+  const nextCallDate = getTodayIsoDate(nextDate);
+  const content =
+    channel === 'Ligação'
+      ? 'Tentativa de ligação — não atendeu'
+      : channel === 'WhatsApp'
+        ? 'Tentativa de contato via WhatsApp — aguardando resposta'
+        : 'Tentativa de contato presencial — não encontrado';
+
+  const newLog: ServiceLog = {
+    id: generateUuid(),
+    timestamp: formatCurrentTimestampBR(referenceDate),
+    author: author || lead.owner || 'Cláudio',
+    contactType: channel,
+    targetStatus: lead.status,
+    content,
+  };
+
+  return {
+    ...lead,
+    callCount: (Number(lead.callCount) || 0) + 1,
+    nextCallDate,
+    nextCallNote: lead.nextCallNote?.trim() || 'Retornar contato (+2 dias)',
+    serviceLogs: [newLog, ...(Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [])],
+  };
+}
+
+export function buildQuickPositiveInterestOutcome(
+  lead: Lead,
+  channel: 'Ligação' | 'WhatsApp' | 'Pessoal',
+  author: string,
+  referenceDate: Date = new Date()
+): Lead {
+  const shouldPromote =
+    lead.status === 'Para Prospectar' || lead.status === 'Interesse / Conversa';
+  const nextStatus: LeadStatus = shouldPromote ? 'Agendados' : lead.status;
+  const newLog: ServiceLog = {
+    id: generateUuid(),
+    timestamp: formatCurrentTimestampBR(referenceDate),
+    author: author || lead.owner || 'Cláudio',
+    contactType: channel,
+    targetStatus: nextStatus,
+    content: '✅ Interesse confirmado — avançado para agendamento de reunião e proposta.',
+  };
+
+  return {
+    ...lead,
+    status: nextStatus,
+    callCount: (Number(lead.callCount) || 0) + 1,
+    serviceLogs: [newLog, ...(Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [])],
+  };
+}
+
+export function buildQuickNotInterestedOutcome(
+  lead: Lead,
+  channel: 'Ligação' | 'WhatsApp' | 'Pessoal',
+  author: string,
+  reason: string,
+  referenceDate: Date = new Date()
+): Lead {
+  const cleanReason = reason.trim() || 'Sem interesse no momento';
+  const newLog: ServiceLog = {
+    id: generateUuid(),
+    timestamp: formatCurrentTimestampBR(referenceDate),
+    author: author || lead.owner || 'Cláudio',
+    contactType: channel,
+    targetStatus: 'Perdido',
+    content: `❌ Sem interesse (Motivo: ${cleanReason})`,
+  };
+
+  return {
+    ...lead,
+    status: 'Perdido',
+    callCount: (Number(lead.callCount) || 0) + 1,
+    nextFollowUp: '',
+    meetingTime: '',
+    nextCallDate: '',
+    nextCallTime: '',
+    nextCallNote: '',
+    serviceLogs: [newLog, ...(Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [])],
+  };
+}
+
 
 
