@@ -531,7 +531,9 @@ export function useCrmStore() {
       setSettings((prev) => ({ ...prev, activeUser: user }));
       setPartnerConfirmed(true);
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, user, false);
+        void silentRefreshFromSheets(settings.appsScriptUrl, user, false, {
+          ignoreGrace: true,
+        });
       }
     },
     [settings.appsScriptUrl, silentRefreshFromSheets]
@@ -543,7 +545,9 @@ export function useCrmStore() {
       setPartnerConfirmed(true);
       pushToast(`Operando como ${partner}!`, 'success');
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false);
+        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false, {
+          ignoreGrace: true,
+        });
       }
     },
     [pushToast, settings.appsScriptUrl, silentRefreshFromSheets]
@@ -667,6 +671,7 @@ export function useCrmStore() {
               deletedLogIds: deletedLogIdsRef.current,
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
+              hasNextCallColumns: workspace.hasNextCallColumns,
               hasProposalColumns: workspace.hasProposalColumns,
             })
           );

@@ -1317,38 +1317,86 @@ function parseServiceLogTimestamp(raw: string): ParsedLogTimestamp {
   };
 }
 
+function extractLatestDatedNoteContact(notes: string): {
+  parsed: ParsedLogTimestamp;
+  author: string;
+} | null {
+  const trimmed = (notes || '').trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /\[(\d{2}\/\d{2}\/\d{4}(?:\s+\d{2}:\d{2})?)\s*-\s*([^\]]+)\]/
+  );
+  if (!match) return null;
+  const parsed = parseServiceLogTimestamp(match[1]);
+  const author = match[2].trim();
+  if (!parsed.dateLabel || !author) return null;
+  return { parsed, author };
+}
+
 export function getLastContactInfo(lead: Lead): LastContactInfo | null {
   const logs = Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [];
-  if (logs.length === 0) return null;
+  if (logs.length > 0) {
+    let latestLog = logs[0];
+    let latestParsed = parseServiceLogTimestamp(latestLog.timestamp);
 
-  let latestLog = logs[0];
-  let latestParsed = parseServiceLogTimestamp(latestLog.timestamp);
-
-  for (let i = 1; i < logs.length; i += 1) {
-    const candidate = logs[i];
-    const candidateParsed = parseServiceLogTimestamp(candidate.timestamp);
-    if (
-      candidateParsed.epochMs !== null &&
-      (latestParsed.epochMs === null || candidateParsed.epochMs > latestParsed.epochMs)
-    ) {
-      latestLog = candidate;
-      latestParsed = candidateParsed;
+    for (let i = 1; i < logs.length; i += 1) {
+      const candidate = logs[i];
+      const candidateParsed = parseServiceLogTimestamp(candidate.timestamp);
+      if (
+        candidateParsed.epochMs !== null &&
+        (latestParsed.epochMs === null || candidateParsed.epochMs > latestParsed.epochMs)
+      ) {
+        latestLog = candidate;
+        latestParsed = candidateParsed;
+      }
     }
+
+    const author = (latestLog.author || lead.owner || 'Não informado').trim();
+    const datePart = latestParsed.dateLabel || '—';
+    const timePart = latestParsed.timeLabel ? ` ${latestParsed.timeLabel}` : '';
+    const compactLabel = `${datePart}${timePart} • ${author}`;
+
+    return {
+      dateLabel: datePart,
+      fullDateLabel: latestParsed.fullDateLabel || datePart,
+      timeLabel: latestParsed.timeLabel,
+      author,
+      contactType: latestLog.contactType,
+      compactLabel,
+    };
   }
 
-  const author = (latestLog.author || lead.owner || 'Não informado').trim();
-  const datePart = latestParsed.dateLabel || '—';
-  const timePart = latestParsed.timeLabel ? ` ${latestParsed.timeLabel}` : '';
-  const compactLabel = `${datePart}${timePart} • ${author}`;
+  // Fallback for leads with recorded calls (callCount > 0) whose serviceLogs array is empty
+  if ((Number(lead.callCount) || 0) > 0) {
+    const datedNote = extractLatestDatedNoteContact(lead.notes);
+    if (datedNote) {
+      const { parsed, author } = datedNote;
+      const timePart = parsed.timeLabel ? ` ${parsed.timeLabel}` : '';
+      return {
+        dateLabel: parsed.dateLabel,
+        fullDateLabel: parsed.fullDateLabel || parsed.dateLabel,
+        timeLabel: parsed.timeLabel,
+        author,
+        contactType: 'Ligação',
+        compactLabel: `${parsed.dateLabel}${timePart} • ${author}`,
+      };
+    }
 
-  return {
-    dateLabel: datePart,
-    fullDateLabel: latestParsed.fullDateLabel || datePart,
-    timeLabel: latestParsed.timeLabel,
-    author,
-    contactType: latestLog.contactType,
-    compactLabel,
-  };
+    const timestampParsed = parseServiceLogTimestamp(lead.updatedAt || lead.createdAt || '');
+    const author = (lead.owner || 'Não informado').trim();
+    const datePart = timestampParsed.dateLabel || '—';
+    const timePart = timestampParsed.timeLabel ? ` ${timestampParsed.timeLabel}` : '';
+    return {
+      dateLabel: datePart,
+      fullDateLabel: timestampParsed.fullDateLabel || datePart,
+      timeLabel: timestampParsed.timeLabel,
+      author,
+      contactType: 'Ligação',
+      compactLabel: `${datePart}${timePart} • ${author}`,
+    };
+  }
+
+  return null;
 }
 
 export function normalizeLead(raw: unknown, fallbackOwner: string = 'Cláudio'): Lead {
@@ -1514,33 +1562,56 @@ export function mergeRemoteLeads(
       : {};
 
     if (localTs > remoteTs) {
+      const mergedLogs = mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds);
       return {
         ...local,
-        serviceLogs: mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds),
+        serviceLogs: mergedLogs,
+        callCount: Math.max(
+          Number(local.callCount) || 0,
+          Number(remote.callCount) || 0,
+          mergedLogs.length
+        ),
       };
     }
 
     if (!hasServiceLogsColumn || remoteWasCorrupted) {
+      const mergedLogs = mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds);
       return {
         ...remote,
         ...preserveLocalMeetingFields,
         ...preserveLocalNextCallFields,
         ...preserveLocalProposalFields,
-        serviceLogs: mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds),
+        serviceLogs: mergedLogs,
+        callCount: Math.max(
+          Number(remote.callCount) || 0,
+          Number(local.callCount) || 0,
+          mergedLogs.length
+        ),
       };
     }
+
+    const preserveLocalLogsOverEmptyRemote =
+      remoteLogs.length === 0 &&
+      localLogs.length > 0 &&
+      (Number(remote.callCount) || 0) >= localLogs.length;
+
+    const mergedServiceLogs =
+      remoteLogs.length > 0
+        ? mergeServiceLogsById(remoteLogs, localTs === remoteTs ? localLogs : [], deletedLogIds)
+        : localTs === remoteTs || preserveLocalLogsOverEmptyRemote
+          ? localLogs.filter((l) => !deletedLogIds?.has(l.id))
+          : remoteLogs.filter((l) => !deletedLogIds?.has(l.id));
 
     return {
       ...remote,
       ...preserveLocalMeetingFields,
       ...preserveLocalNextCallFields,
       ...preserveLocalProposalFields,
-      serviceLogs:
-        remoteLogs.length > 0
-          ? mergeServiceLogsById(remoteLogs, localTs === remoteTs ? localLogs : [], deletedLogIds)
-          : localTs === remoteTs
-            ? localLogs.filter((l) => !deletedLogIds?.has(l.id))
-            : remoteLogs.filter((l) => !deletedLogIds?.has(l.id)),
+      serviceLogs: mergedServiceLogs,
+      callCount: Math.max(
+        Number(remote.callCount) || 0,
+        mergedServiceLogs.length
+      ),
     };
   });
 }

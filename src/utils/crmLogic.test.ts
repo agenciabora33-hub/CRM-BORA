@@ -902,7 +902,7 @@ test('unified agenda includes meetings, nextCallDate callbacks, and non-meeting 
 });
 
 test('getLastContactInfo extracts date, time, and partner from the latest contact log', () => {
-  assert.equal(getLastContactInfo({ ...sampleLeads[0], serviceLogs: [] }), null);
+  assert.equal(getLastContactInfo({ ...sampleLeads[0], callCount: 0, serviceLogs: [] }), null);
 
   const leadWithOrderedLogs: Lead = {
     ...sampleLeads[0],
@@ -962,7 +962,90 @@ test('getLastContactInfo extracts date, time, and partner from the latest contac
   assert.equal(outOfOrderInfo!.timeLabel, '14:22');
   assert.equal(outOfOrderInfo!.author, 'Cláudio');
   assert.equal(outOfOrderInfo!.compactLabel, '04/12 14:22 • Cláudio');
+
+  // Fallback when callCount > 0 and serviceLogs is empty (legacy/remote calls in Sheets)
+  const legacyCalledLead: Lead = {
+    ...sampleLeads[0],
+    owner: 'Cláudio',
+    callCount: 3,
+    updatedAt: new Date(2026, 11, 4, 15, 20, 0).toISOString(),
+    notes: 'Sem site próprio.',
+    serviceLogs: [],
+  };
+  const fallbackInfo = getLastContactInfo(legacyCalledLead);
+  assert.ok(fallbackInfo);
+  assert.equal(fallbackInfo!.dateLabel, '04/12');
+  assert.equal(fallbackInfo!.timeLabel, '15:20');
+  assert.equal(fallbackInfo!.author, 'Cláudio');
+  assert.equal(fallbackInfo!.compactLabel, '04/12 15:20 • Cláudio');
+
+  // Dated note fallback takes precedence when serviceLogs is empty
+  const datedNoteLead: Lead = {
+    ...legacyCalledLead,
+    owner: 'Elis',
+    notes: '[04/12/2026 11:05 - Cláudio] Ligou e deixou recado.\nOutras notas',
+    serviceLogs: [],
+  };
+  const datedNoteInfo = getLastContactInfo(datedNoteLead);
+  assert.ok(datedNoteInfo);
+  assert.equal(datedNoteInfo!.dateLabel, '04/12');
+  assert.equal(datedNoteInfo!.timeLabel, '11:05');
+  assert.equal(datedNoteInfo!.author, 'Cláudio');
+
+  // Untouched lead with callCount === 0 and no logs still returns null
+  assert.equal(getLastContactInfo({ ...sampleLeads[0], callCount: 0, serviceLogs: [] }), null);
 });
+
+test('mergeRemoteLeads preserves higher remote callCount on local-newer merges and protects logs over empty remote payloads', () => {
+  const localLeadNewer: Lead = {
+    ...sampleLeads[0],
+    updatedAt: '2026-12-04T18:10:00.000Z',
+    callCount: 1,
+    serviceLogs: [
+      {
+        id: 'log-elis-1',
+        timestamp: '04/12/2026 15:00',
+        author: 'Elis',
+        contactType: 'WhatsApp',
+        content: 'Mensagem enviada pela Elis.',
+      },
+    ],
+  };
+
+  const remoteClaudioCalled: Lead = {
+    ...sampleLeads[0],
+    updatedAt: '2026-12-04T18:05:00.000Z',
+    callCount: 2,
+    serviceLogs: [
+      {
+        id: 'log-claudio-1',
+        timestamp: '04/12/2026 15:05',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        content: 'Ligação #2 realizada',
+      },
+    ],
+  };
+
+  const merged = mergeRemoteLeads([localLeadNewer], [remoteClaudioCalled], true);
+  assert.equal(merged[0].callCount, 2);
+  assert.deepEqual(
+    merged[0].serviceLogs?.map((l) => l.id),
+    ['log-elis-1', 'log-claudio-1']
+  );
+
+  // Older client updates remote with empty serviceLogs while callCount >= local logs length
+  const remoteEmptyLogsNewer: Lead = {
+    ...sampleLeads[0],
+    updatedAt: '2026-12-04T18:15:00.000Z',
+    callCount: 2,
+    serviceLogs: [],
+  };
+  const mergedProtected = mergeRemoteLeads([remoteClaudioCalled], [remoteEmptyLogsNewer], true);
+  assert.equal(mergedProtected[0].serviceLogs?.length, 1);
+  assert.equal(mergedProtected[0].serviceLogs?.[0].author, 'Cláudio');
+});
+
 
 
 
