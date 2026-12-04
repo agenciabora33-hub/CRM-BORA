@@ -111,11 +111,17 @@ export function LeadProposalContractCard({
         content: `Proposta PDF gerada (${matchedPlan ? matchedPlan.shortName : 'Personalizada'} · Setup ${formatCurrencyBRL(setupValue)}${monthlyFee > 0 ? ` · Mensal ${formatCurrencyBRL(monthlyFee)}` : ''}).`,
       };
 
+      const nextLogs = [
+        pdfLog,
+        ...(Array.isArray(draft.serviceLogs) ? draft.serviceLogs : []),
+      ];
+
       const nextLead: Lead = {
         ...draft,
         proposalScopes: selectedScopes,
         contractStatus: nextStatus,
-        serviceLogs: [pdfLog, ...(Array.isArray(draft.serviceLogs) ? draft.serviceLogs : [])],
+        callCount: nextLogs.length,
+        serviceLogs: nextLogs,
       };
 
       onSaveImmediate(nextLead, 'Orçamento PDF gerado e baixado com link de aprovação!');

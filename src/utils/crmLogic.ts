@@ -1749,6 +1749,48 @@ export function formatCurrentTimestampBR(now: Date = new Date()): string {
   return `${day}/${month}/${year} ${hours}:${minutes}`;
 }
 
+export interface LeadInteractionStats {
+  callCount: number;
+  whatsappCount: number;
+  personalCount: number;
+  total: number;
+}
+
+export function computeLeadInteractionStats(
+  lead: Pick<Lead, 'callCount' | 'serviceLogs'>
+): LeadInteractionStats {
+  const logs = Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [];
+  if (logs.length === 0) {
+    const legacyCalls = Math.max(0, Number(lead.callCount) || 0);
+    return {
+      callCount: legacyCalls,
+      whatsappCount: 0,
+      personalCount: 0,
+      total: legacyCalls,
+    };
+  }
+
+  let callCount = 0;
+  let whatsappCount = 0;
+  let personalCount = 0;
+  for (const log of logs) {
+    if (log.contactType === 'WhatsApp') {
+      whatsappCount += 1;
+    } else if (log.contactType === 'Pessoal') {
+      personalCount += 1;
+    } else {
+      callCount += 1;
+    }
+  }
+
+  return {
+    callCount,
+    whatsappCount,
+    personalCount,
+    total: logs.length,
+  };
+}
+
 export function shouldUnlockMeetingAndProposal(
   lead: Pick<
     Lead,

@@ -12,6 +12,7 @@ import {
   buildWhatsAppUrl,
   composeDiagnosticValue,
   computeDashboardMetrics,
+  computeLeadInteractionStats,
   filterAgendaItems,
   filterLeads,
   filterUnifiedAgendaItems,
@@ -1126,6 +1127,37 @@ test('shouldUnlockMeetingAndProposal and 1-click quick contact outcomes enforce 
   assert.equal(lost.status, 'Perdido');
   assert.equal(lost.nextCallDate, '');
   assert.match(lost.serviceLogs![0].content, /Já fechou com outro fornecedor/);
+});
+
+test('computeLeadInteractionStats keeps channel pills and total aligned with lead records', () => {
+  const mixedLead: Lead = {
+    ...sampleLeads[0],
+    callCount: 99, // stale value should not break log-backed consistency
+    serviceLogs: [
+      { id: '1', timestamp: '04/12/2026 10:00', author: 'Cláudio', contactType: 'Ligação', content: 'A' },
+      { id: '2', timestamp: '04/12/2026 11:00', author: 'Cláudio', contactType: 'WhatsApp', content: 'B' },
+      { id: '3', timestamp: '04/12/2026 12:00', author: 'Elis', contactType: 'Pessoal', content: 'C' },
+      { id: '4', timestamp: '04/12/2026 13:00', author: 'Elis', content: 'D' },
+    ],
+  };
+  assert.deepEqual(computeLeadInteractionStats(mixedLead), {
+    callCount: 2,
+    whatsappCount: 1,
+    personalCount: 1,
+    total: 4,
+  });
+
+  const legacyOnly: Lead = {
+    ...sampleLeads[0],
+    callCount: 3,
+    serviceLogs: [],
+  };
+  assert.deepEqual(computeLeadInteractionStats(legacyOnly), {
+    callCount: 3,
+    whatsappCount: 0,
+    personalCount: 0,
+    total: 3,
+  });
 });
 
 
