@@ -19,6 +19,8 @@ interface HeaderProps {
   isConnected: boolean;
   isSyncing: boolean;
   isSavingToSheets?: boolean;
+  isSoundMuted?: boolean;
+  onToggleSoundMute?: () => void;
   onChangeActiveUser: (user: string) => void;
   onManualSync: () => void;
   onOpenNewProspect: () => void;
@@ -27,7 +29,7 @@ interface HeaderProps {
 
 const NAV_ITEMS: { id: AppView; label: string; mobileLabel: string; icon: typeof Columns3 }[] = [
   { id: 'kanban', label: 'Kanban', mobileLabel: 'Kanban', icon: Columns3 },
-  { id: 'agenda', label: 'Agenda de Reuniões', mobileLabel: 'Agenda', icon: Calendar },
+  { id: 'agenda', label: 'Agenda de Contatos', mobileLabel: 'Agenda', icon: Calendar },
   { id: 'quotes', label: 'Orçamentos', mobileLabel: 'Orçamentos', icon: FileText },
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Dashboard', icon: BarChart3 },
   { id: 'table', label: 'Tabela', mobileLabel: 'Tabela', icon: Table2 },
@@ -40,6 +42,8 @@ export function Header({
   isConnected,
   isSyncing,
   isSavingToSheets = false,
+  isSoundMuted = false,
+  onToggleSoundMute,
   onChangeActiveUser,
   onManualSync,
   onOpenNewProspect,
@@ -56,7 +60,7 @@ export function Header({
       <div className="max-w-[1760px] mx-auto px-3 sm:px-5">
         <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
           {/* Left: Bora Brand Logo Lockup + Name */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <div className="h-9 sm:h-10 px-2 py-1 rounded-lg bg-black border border-zinc-800 flex items-center justify-center shrink-0">
               {settings.logoUrl && !imgFailed ? (
                 <img
@@ -73,7 +77,7 @@ export function Header({
               )}
             </div>
             <div className="hidden sm:block h-5 w-px bg-zinc-800 shrink-0" aria-hidden="true" />
-            <span className="font-display font-bold text-base sm:text-lg tracking-tight text-zinc-50 truncate max-w-[140px] sm:max-w-[220px]">
+            <span className="font-display font-bold text-base sm:text-lg tracking-tight text-zinc-50 whitespace-nowrap truncate max-w-[130px] sm:max-w-[190px]">
               {settings.companyName || 'Bora CRM'}
             </span>
           </div>
@@ -92,16 +96,16 @@ export function Header({
                   type="button"
                   onClick={() => onChangeView(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 text-xs xl:text-sm font-medium rounded-md whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 2xl:px-3 py-1.5 text-xs 2xl:text-sm font-medium rounded-md whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                     isActive
                       ? 'bg-[#18181B] text-white border border-zinc-700/80 shadow-xs'
                       : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 xl:h-4 xl:w-4 ${isActive ? 'text-[#F97316]' : ''}`} />
+                  <Icon className={`h-3.5 w-3.5 2xl:h-4 2xl:w-4 ${isActive ? 'text-[#F97316]' : ''}`} />
                   {item.id === 'agenda' ? (
                     <span>
-                      Agenda<span className="hidden 2xl:inline"> de Reuniões</span>
+                      Agenda<span className="hidden xl:inline"> de Contatos</span>
                     </span>
                   ) : (
                     <span>{item.label}</span>
@@ -116,12 +120,12 @@ export function Header({
             {/* Active User Selector */}
             <div className="hidden lg:flex items-center gap-1.5 rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5">
               <UserCheck className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
-              <label htmlFor="active-user-select" className="hidden 2xl:inline text-xs text-zinc-400 whitespace-nowrap">
-                Atuando como:
+              <label htmlFor="active-user-select" className="text-xs font-medium text-zinc-300 whitespace-nowrap">
+                Operador:
               </label>
               <select
                 id="active-user-select"
-                aria-label="Atuando como"
+                aria-label="Operador ativo"
                 value={settings.activeUser}
                 onChange={(e) => onChangeActiveUser(e.target.value)}
                 className="text-xs font-semibold text-zinc-100 bg-[#09090B] focus:outline-none cursor-pointer pr-1"
@@ -164,7 +168,11 @@ export function Header({
                   {isSavingToSheets
                     ? 'Salvando...'
                     : isConnected
-                      ? 'Planilha Conectada'
+                      ? (
+                        <>
+                          <span className="hidden 2xl:inline">Planilha </span>Conectada
+                        </>
+                      )
                       : 'Modo Local'}
                 </span>
               </span>
@@ -182,6 +190,31 @@ export function Header({
                 </button>
               )}
             </div>
+
+            {/* Sound Alert Toggle */}
+            {onToggleSoundMute && (
+              <button
+                type="button"
+                data-testid="sound-toggle-btn"
+                onClick={onToggleSoundMute}
+                aria-pressed={!isSoundMuted}
+                title={
+                  isSoundMuted
+                    ? 'Alertas sonoros silenciados — clique para ativar e testar o som'
+                    : 'Som de lembretes ativo — clique para silenciar'
+                }
+                className={`hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  isSoundMuted
+                    ? 'border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+                    : 'border-emerald-500/35 bg-emerald-950/25 text-emerald-200 hover:border-emerald-400/60'
+                }`}
+              >
+                <span aria-hidden="true">{isSoundMuted ? '🔇' : '🔔'}</span>
+                <span className="hidden xl:inline">
+                  {isSoundMuted ? 'Mudo' : 'Som Ativo'}
+                </span>
+              </button>
+            )}
 
             {/* Settings button */}
             <button
@@ -232,7 +265,7 @@ export function Header({
 
           <div className="flex items-center gap-1 shrink-0">
             <select
-              aria-label="Atuando como"
+              aria-label="Operador ativo"
               value={settings.activeUser}
               onChange={(e) => onChangeActiveUser(e.target.value)}
               className="text-[11px] font-medium text-zinc-100 bg-[#09090B] border border-zinc-800 rounded px-1.5 py-1 max-w-[90px] truncate"
@@ -243,6 +276,20 @@ export function Header({
                 </option>
               ))}
             </select>
+            {onToggleSoundMute && (
+              <button
+                type="button"
+                onClick={onToggleSoundMute}
+                aria-label={isSoundMuted ? 'Ativar som de alertas' : 'Silenciar som de alertas'}
+                className={`p-1.5 rounded border text-xs shrink-0 ${
+                  isSoundMuted
+                    ? 'border-zinc-800 bg-[#09090B] text-zinc-400'
+                    : 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                }`}
+              >
+                <span aria-hidden="true">{isSoundMuted ? '🔇' : '🔔'}</span>
+              </button>
+            )}
             {isConnected && (
               <button
                 type="button"

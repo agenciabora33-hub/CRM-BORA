@@ -266,7 +266,7 @@ function LeadDetailDrawerContent({
       if (!prev || prev.id !== lead.id) {
         return hydrated;
       }
-      if (isDetailsDirtyRef.current) {
+      if (isDetailsDirtyRef.current || isNotesDirtyRef.current || isStatusDirtyRef.current) {
         return {
           ...prev,
           serviceLogs: hydrated.serviceLogs,
@@ -364,7 +364,11 @@ function LeadDetailDrawerContent({
   };
 
   const handleQuickPositiveInterest = () => {
-    const nextDraft = buildQuickPositiveInterestOutcome(draft, selectedChannel, activeUser);
+    const baseNext = buildQuickPositiveInterestOutcome(draft, selectedChannel, activeUser);
+    const nextDraft: Lead = {
+      ...baseNext,
+      followUpOwner: draft.followUpOwner?.trim() || activeUser || baseNext.owner,
+    };
     setManuallyUnlocked(true);
     setIsPromptingLostReason(false);
     commitImmediateUpdate(
@@ -396,10 +400,17 @@ function LeadDetailDrawerContent({
   const handleRegisterInteraction = () => {
     const cleanText = interactionText.trim();
     if (!cleanText) return;
+    const operator = activeUser || draft.owner || 'Cláudio';
+    const hasScheduledFollowUp = Boolean(
+      draft.nextCallDate?.trim() || draft.nextCallTime?.trim() || draft.nextFollowUp?.trim()
+    );
+    const resolvedFollowUpOwner = hasScheduledFollowUp
+      ? draft.followUpOwner?.trim() || operator
+      : draft.followUpOwner || '';
     const newLog: ServiceLog = {
       id: generateUuid(),
       timestamp: formatCurrentTimestampBR(),
-      author: activeUser || draft.owner || 'Cláudio',
+      author: operator,
       contactType: selectedChannel,
       targetStatus,
       content: cleanText,
@@ -408,6 +419,8 @@ function LeadDetailDrawerContent({
     const nextDraft: Lead = {
       ...draft,
       status: targetStatus,
+      followUpOwner: resolvedFollowUpOwner,
+      updatedAt: new Date().toISOString(),
       callCount: nextLogs.length,
       serviceLogs: nextLogs,
     };
@@ -478,7 +491,7 @@ function LeadDetailDrawerContent({
         ? 'Fechado (Ganho)'
         : outcome === 'lost'
           ? 'Perdido'
-          : 'Reunião / Proposta';
+          : 'Proposta Enviada';
 
     const newLog: ServiceLog = {
       id: generateUuid(),
@@ -624,6 +637,18 @@ function LeadDetailDrawerContent({
     e.preventDefault();
     if (!draft.companyName.trim()) return;
 
+    const operator = activeUser || draft.owner || 'Cláudio';
+    const hasScheduledFollowUp = Boolean(
+      draft.nextCallDate?.trim() || draft.nextCallTime?.trim() || draft.nextFollowUp?.trim()
+    );
+    const baseDraft: Lead = {
+      ...draft,
+      followUpOwner: hasScheduledFollowUp
+        ? draft.followUpOwner?.trim() || operator
+        : draft.followUpOwner || '',
+      updatedAt: new Date().toISOString(),
+    };
+
     const cleanInteraction = interactionText.trim();
     const finalDraft: Lead = cleanInteraction
       ? (() => {
@@ -631,7 +656,7 @@ function LeadDetailDrawerContent({
             {
               id: generateUuid(),
               timestamp: formatCurrentTimestampBR(),
-              author: activeUser || draft.owner || 'Cláudio',
+              author: operator,
               contactType: selectedChannel,
               targetStatus,
               content: cleanInteraction,
@@ -639,13 +664,13 @@ function LeadDetailDrawerContent({
             ...serviceLogs,
           ];
           return {
-            ...draft,
+            ...baseDraft,
             status: targetStatus,
             callCount: nextLogs.length,
             serviceLogs: nextLogs,
           };
         })()
-      : draft;
+      : baseDraft;
 
     isNotesDirtyRef.current = false;
     isStatusDirtyRef.current = false;
@@ -1024,106 +1049,170 @@ function LeadDetailDrawerContent({
             </section>
 
             {/* BLOCO 2 (Sempre Visível — Compacto): PRÓXIMO RETORNO (FOLLOW-UP) */}
-            <section
-              data-testid="block-next-return"
-              className={`rounded-xl border bg-[#15151B] p-3 flex flex-col gap-2.5 shrink-0 transition-colors ${
-                highlightFollowUpCard
-                  ? 'border-sky-400 ring-2 ring-sky-500/30'
-                  : 'border-[#2E2E38]'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
-                    Próximo Retorno (Follow-up)
-                  </h3>
-                </div>
-                {draft.nextCallTime && (
-                  <span className="font-mono tabular-nums text-[11px] font-semibold text-sky-300">
-                    Turno: {draft.nextCallTime}
-                  </span>
-                )}
-              </div>
+            {(() => {
+              const followUpPartnerOptions = Array.from(
+                new Set([...teamMembers, draft.followUpOwner || '', activeUser].filter(Boolean))
+              );
+              const selectedFollowUpPartner =
+                draft.followUpOwner?.trim() || activeUser || draft.owner || teamMembers[0] || 'Cláudio';
 
-              {/* Linha 1: Data do Retorno + Atalhos + Seletor de Turno */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  ref={nextCallDateInputRef}
-                  id="next-call-date"
-                  aria-label="Data do Retorno"
-                  type="date"
-                  value={draft.nextCallDate || ''}
-                  onChange={(e) => updateDraftFields({ nextCallDate: e.target.value })}
-                  className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white focus:border-[#F97316] focus:outline-none w-36"
-                />
+              const updateFollowUp = (patch: Partial<Lead>) => {
+                updateDraftFields({
+                  ...patch,
+                  followUpOwner:
+                    patch.followUpOwner !== undefined
+                      ? patch.followUpOwner
+                      : selectedFollowUpPartner,
+                });
+              };
 
-                {[
-                  { label: 'Amanhã', days: 1 },
-                  { label: '+2d', days: 2 },
-                  { label: '+5d', days: 5 },
-                  { label: 'Próx. Sem.', days: 7 },
-                ].map((s) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    onClick={() => {
-                      const target = new Date();
-                      target.setDate(target.getDate() + s.days);
-                      updateDraftFields({ nextCallDate: getTodayIsoDate(target) });
-                    }}
-                    className="px-2 py-1.5 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-400 text-[11px] font-medium text-white cursor-pointer whitespace-nowrap"
-                  >
-                    {s.label}
-                  </button>
-                ))}
-
-                <div className="h-4 w-px bg-[#2E2E38] mx-0.5 hidden sm:block" aria-hidden="true" />
-
-                {[
-                  { label: 'Manhã 09h', time: '09:00' },
-                  { label: 'Tarde 14h', time: '14:00' },
-                  { label: '17h', time: '17:00' },
-                ].map((p) => (
-                  <button
-                    key={p.time}
-                    type="button"
-                    onClick={() => updateDraftFields({ nextCallTime: p.time })}
-                    className={`px-2 py-1.5 rounded-md border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
-                      draft.nextCallTime === p.time
-                        ? 'bg-sky-600 border-sky-400 text-white'
-                        : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Linha 2: Motivo/Lembrete curto + Botão Concluir Retorno */}
-              <div className="flex items-center gap-2">
-                <input
-                  id="next-call-note"
-                  aria-label="Motivo ou lembrete curto"
-                  type="text"
-                  value={draft.nextCallNote || ''}
-                  onChange={(e) => updateDraftFields({ nextCallNote: e.target.value })}
-                  placeholder="Motivo / lembrete curto (ex: Decisor estava em obra, ligar cedo)"
-                  className="flex-1 min-w-0 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateDraftFields({ nextCallDate: '', nextCallTime: '', nextCallNote: '' })
-                  }
-                  disabled={!draft.nextCallDate && !draft.nextCallTime && !draft.nextCallNote}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-emerald-500 disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+              return (
+                <section
+                  data-testid="block-next-return"
+                  className={`rounded-xl border bg-[#15151B] p-3.5 flex flex-col gap-2.5 shrink-0 transition-colors ${
+                    highlightFollowUpCard
+                      ? 'border-sky-400 ring-2 ring-sky-500/30'
+                      : 'border-[#2E2E38]'
+                  }`}
                 >
-                  <Check className="h-3 w-3 text-emerald-400" />
-                  <span>Concluir Retorno</span>
-                </button>
-              </div>
-            </section>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                      <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                        Próximo Retorno (Follow-up)
+                      </h3>
+                    </div>
+                    {(draft.nextCallDate || draft.nextCallTime) && (
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-sky-300 whitespace-nowrap">
+                        {draft.nextCallDate ? formatDateBR(draft.nextCallDate) : 'Sem data'}
+                        {draft.nextCallTime ? ` às ${draft.nextCallTime}` : ''} · {selectedFollowUpPartner}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Linha 1: Data Livre + Horário Livre + Atalhos de Data */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      ref={nextCallDateInputRef}
+                      id="next-call-date"
+                      aria-label="Data do Retorno"
+                      type="date"
+                      value={draft.nextCallDate || ''}
+                      onChange={(e) => updateFollowUp({ nextCallDate: e.target.value })}
+                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none w-36"
+                    />
+
+                    <input
+                      id="next-call-time"
+                      aria-label="Horário do Retorno"
+                      type="time"
+                      value={draft.nextCallTime || ''}
+                      onChange={(e) => updateFollowUp({ nextCallTime: e.target.value })}
+                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none w-28"
+                    />
+
+                    {[
+                      { label: 'Amanhã', days: 1 },
+                      { label: '+2d', days: 2 },
+                      { label: '+5d', days: 5 },
+                      { label: 'Próx. Sem.', days: 7 },
+                    ].map((s) => (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => {
+                          const target = new Date();
+                          target.setDate(target.getDate() + s.days);
+                          updateFollowUp({ nextCallDate: getTodayIsoDate(target) });
+                        }}
+                        className="px-2 py-1.5 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-400 text-[11px] font-medium text-white cursor-pointer whitespace-nowrap"
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Linha 2: Horários rápidos + Atribuir retorno para (Cláudio / Elis) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-[#E4E4E7] whitespace-nowrap">
+                        Atribuir retorno para:
+                      </span>
+                      {followUpPartnerOptions.map((member) => {
+                        const active = selectedFollowUpPartner === member;
+                        return (
+                          <button
+                            key={member}
+                            type="button"
+                            data-testid={`followup-owner-pill-${member}`}
+                            aria-pressed={active}
+                            onClick={() => updateDraftFields({ followUpOwner: member })}
+                            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                              active
+                                ? 'bg-[#F97316] border-[#F97316] text-white'
+                                : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:border-zinc-500 hover:text-white'
+                            }`}
+                          >
+                            {member}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-[#A1A1AA] whitespace-nowrap">Atalhos:</span>
+                      {[
+                        { label: '09:00', time: '09:00' },
+                        { label: '14:00', time: '14:00' },
+                        { label: '17:00', time: '17:00' },
+                      ].map((p) => (
+                        <button
+                          key={p.time}
+                          type="button"
+                          onClick={() => updateFollowUp({ nextCallTime: p.time })}
+                          className={`px-2 py-1 rounded-md border text-[11px] font-mono tabular-nums font-semibold cursor-pointer whitespace-nowrap ${
+                            draft.nextCallTime === p.time
+                              ? 'bg-sky-600 border-sky-400 text-white'
+                              : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Linha 3: Motivo/Lembrete curto + Botão Concluir Retorno */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="next-call-note"
+                      aria-label="Motivo ou lembrete curto"
+                      type="text"
+                      value={draft.nextCallNote || ''}
+                      onChange={(e) => updateFollowUp({ nextCallNote: e.target.value })}
+                      placeholder="Motivo / lembrete curto (ex: Decisor estava em obra, ligar cedo)"
+                      className="flex-1 min-w-0 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftFields({
+                          nextCallDate: '',
+                          nextCallTime: '',
+                          nextCallNote: '',
+                          followUpOwner: '',
+                        })
+                      }
+                      disabled={!draft.nextCallDate && !draft.nextCallTime && !draft.nextCallNote}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-emerald-500 disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span>Concluir Retorno</span>
+                    </button>
+                  </div>
+                </section>
+              );
+            })()}
 
             {/* BLOCOS 3 & 4 (Revelação Progressiva após Interesse / Agendados / Proposta / Fechado ou destravamento manual) */}
             {isMeetingProposalUnlocked && (
@@ -1145,7 +1234,7 @@ function LeadDetailDrawerContent({
                       </h3>
                     </div>
 
-                    {draft.status === 'Reunião / Proposta' && (
+                    {(draft.status === 'Agendados' || draft.status === 'Proposta Enviada') && (
                       <div
                         data-testid="post-meeting-action-bar"
                         className="flex flex-wrap items-center gap-1.5"

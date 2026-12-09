@@ -2,7 +2,7 @@ export const LEAD_STATUSES = [
   'Para Prospectar',
   'Interesse / Conversa',
   'Agendados',
-  'Reunião / Proposta',
+  'Proposta Enviada',
   'Fechado (Ganho)',
   'Perdido',
 ] as const;
@@ -72,6 +72,7 @@ export interface Lead {
   nextCallDate?: string;
   nextCallTime?: string;
   nextCallNote?: string;
+  followUpOwner?: string;
   proposalScopes?: string[];
   proposalScopeNotes?: string;
   proposalMonthlyFee?: number;

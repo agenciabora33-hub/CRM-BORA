@@ -3,6 +3,7 @@ import { FolderOpen } from 'lucide-react';
 import { Lead, PrototypeStatus } from '../types/crm';
 import {
   formatDateBR,
+  getCallReturnDueCount,
   getFollowUpAlerts,
   getMeetingRadarSummary,
 } from '../utils/crmLogic';
@@ -10,8 +11,10 @@ import {
 interface MeetingRadarBarProps {
   leads: Lead[];
   overdueFilterActive: boolean;
+  callReturnFilterActive: boolean;
   prototypeQueueActive: boolean;
   onToggleOverdueFilter: () => void;
+  onToggleCallReturnFilter: () => void;
   onTogglePrototypeQueue: () => void;
   onSelectLead: (lead: Lead) => void;
   onOpenAgenda: () => void;
@@ -38,14 +41,17 @@ const PROTOTYPE_STATUS_META: Record<
 export function MeetingRadarBar({
   leads,
   overdueFilterActive,
+  callReturnFilterActive,
   prototypeQueueActive,
   onToggleOverdueFilter,
+  onToggleCallReturnFilter,
   onTogglePrototypeQueue,
   onSelectLead,
   onOpenAgenda,
 }: MeetingRadarBarProps) {
   const radar = useMemo(() => getMeetingRadarSummary(leads), [leads]);
   const followUpAlerts = useMemo(() => getFollowUpAlerts(leads), [leads]);
+  const callReturnDueCount = useMemo(() => getCallReturnDueCount(leads), [leads]);
   const next = radar.nextMeeting;
 
   const overdueCount = followUpAlerts.overdue.length;
@@ -73,7 +79,7 @@ export function MeetingRadarBar({
     <section
       aria-label="Radar Unificado de Reuniões e Produção"
       data-testid="meeting-radar-bar"
-      className="mb-2.5 rounded-xl border border-zinc-800/90 bg-[#111113] px-3.5 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
+      className="mb-2 rounded-xl border border-zinc-800/90 bg-[#111113] px-3 py-1.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2"
     >
       {/* Left: Next Meeting + Prototype Status + Quick Dossiê */}
       <div className="min-w-0 flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -127,14 +133,32 @@ export function MeetingRadarBar({
         )}
       </div>
 
-      {/* Right: Overdue Filter Pill & Pending Prototypes Filter Pill */}
-      <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+      {/* Right: Call Return Due Pill, Overdue Pill & Pending Prototypes Pill */}
+      <div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
+        <button
+          type="button"
+          onClick={onToggleCallReturnFilter}
+          aria-pressed={callReturnFilterActive}
+          data-testid="call-return-due-filter-pill"
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            callReturnFilterActive
+              ? 'border-[#F97316] bg-[#F97316]/25 text-white ring-1 ring-[#F97316]/50'
+              : callReturnDueCount > 0
+                ? 'border-orange-500/60 bg-gradient-to-r from-red-950/60 to-orange-950/50 hover:border-orange-400 text-orange-100'
+                : 'border-zinc-800 bg-[#18181B] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+          }`}
+        >
+          <span aria-hidden="true">📞</span>
+          <span className="font-mono tabular-nums">{callReturnDueCount}</span>
+          <span>Retornos Hoje/Atrasados</span>
+        </button>
+
         <button
           type="button"
           onClick={onToggleOverdueFilter}
           aria-pressed={overdueFilterActive}
           data-testid="overdue-filter-pill"
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
             overdueFilterActive
               ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
               : overdueCount > 0
@@ -152,7 +176,7 @@ export function MeetingRadarBar({
           onClick={onTogglePrototypeQueue}
           aria-pressed={prototypeQueueActive}
           data-testid="prototype-queue-filter-btn"
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
             prototypeQueueActive
               ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
               : pendingProtoCount > 0

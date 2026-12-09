@@ -165,14 +165,14 @@ test('buildQuoteServiceLog and shouldAutoAdvanceLeadToProposal work as expected'
   const log = buildQuoteServiceLog(quote, totals, 'Cláudio', new Date(2026, 4, 10, 15, 30));
 
   assert.equal(log.scheduledBadge, `📄 Orçamento ${quote.code}`);
-  assert.equal(log.targetStatus, 'Reunião / Proposta');
+  assert.equal(log.targetStatus, 'Proposta Enviada');
   assert.match(log.content, /Setup:/);
   assert.match(log.content, /Mensal:/);
 
   assert.equal(shouldAutoAdvanceLeadToProposal('Para Prospectar'), true);
   assert.equal(shouldAutoAdvanceLeadToProposal('Interesse / Conversa'), true);
   assert.equal(shouldAutoAdvanceLeadToProposal('Agendados'), true);
-  assert.equal(shouldAutoAdvanceLeadToProposal('Reunião / Proposta'), false);
+  assert.equal(shouldAutoAdvanceLeadToProposal('Proposta Enviada'), false);
   assert.equal(shouldAutoAdvanceLeadToProposal('Fechado (Ganho)'), false);
   assert.equal(shouldAutoAdvanceLeadToProposal('Perdido'), false);
 });

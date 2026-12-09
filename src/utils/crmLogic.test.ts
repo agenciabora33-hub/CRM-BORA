@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendDatedNote,
+  buildNicheCatalog,
   buildCallReturnWhatsAppUrl,
   buildMeetingReminderWhatsAppUrl,
   buildQuickNoAnswerOutcome,
@@ -13,6 +14,7 @@ import {
   composeDiagnosticValue,
   computeDashboardMetrics,
   computeLeadInteractionStats,
+  detectDigitalPresenceTarget,
   filterAgendaItems,
   filterLeads,
   filterUnifiedAgendaItems,
@@ -20,6 +22,7 @@ import {
   formatCompactLeadSubline,
   formatCurrencyBRL,
   formatDateBR,
+  formatPhoneMaskBR,
   generateCsvContent,
   getAgendaDiagnosticSummary,
   getAgendaQuickCounts,
@@ -35,6 +38,7 @@ import {
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
+  NEW_PROSPECT_DIAGNOSTIC_TAGS,
   normalizeCustomLinks,
   normalizeDiagnosticDisplay,
   normalizeExternalUrl,
@@ -61,7 +65,7 @@ const sampleLeads: Lead[] = [
     facebookUrl: '',
     otherSocialUrl: '',
     niche: 'Clínica',
-    status: 'Reunião / Proposta',
+    status: 'Proposta Enviada',
     callCount: 3,
     estimatedValue: 5000,
     nextFollowUp: '2026-11-13',
@@ -115,7 +119,7 @@ const refDate = new Date('2026-11-13T12:00:00');
 
 test('follow-up urgency classifies overdue, today, upcoming, and closed leads', () => {
   assert.equal(getFollowUpUrgency('2026-11-11', 'Agendados', refDate), 'overdue');
-  assert.equal(getFollowUpUrgency('2026-11-13', 'Reunião / Proposta', refDate), 'today');
+  assert.equal(getFollowUpUrgency('2026-11-13', 'Proposta Enviada', refDate), 'today');
   assert.equal(getFollowUpUrgency('2026-11-15', 'Para Prospectar', refDate), 'upcoming');
   assert.equal(getFollowUpUrgency('2026-11-25', 'Para Prospectar', refDate), 'future');
   assert.equal(getFollowUpUrgency('2026-11-05', 'Fechado (Ganho)', refDate), 'none');
@@ -252,6 +256,25 @@ test('generateCsvContent and normalizeLeadFromRemote preserve lead fields', () =
   assert.ok(
     LEAD_STATUSES.indexOf('Interesse / Conversa') < LEAD_STATUSES.indexOf('Agendados')
   );
+  const migratedLegacyProposal = normalizeLeadFromRemote(
+    {
+      companyName: 'Legacy Proposal Lead',
+      status: 'Proposta Enviada',
+      serviceLogs: [
+        {
+          id: 'log-legacy-prop',
+          timestamp: '20/11/2026 11:00',
+          author: 'Elis',
+          contactType: 'WhatsApp',
+          targetStatus: 'Reunião / Proposta',
+          content: 'Enviou proposta antiga.',
+        },
+      ],
+    },
+    'Elis'
+  );
+  assert.equal(migratedLegacyProposal.status, 'Proposta Enviada');
+  assert.equal(migratedLegacyProposal.serviceLogs?.[0].targetStatus, 'Proposta Enviada');
 });
 
 test('normalizeExternalUrl handles full URLs, bare domains, and @handles', () => {
@@ -268,7 +291,7 @@ test('normalizeLeadFromRemote preserves full serviceLogs metadata from JSON stri
       timestamp: '17/11/2026 14:20',
       author: 'Cláudio',
       contactType: 'WhatsApp',
-      targetStatus: 'Reunião / Proposta',
+      targetStatus: 'Proposta Enviada',
       content: 'Enviou briefing completo por mensagem.',
     },
   ];
@@ -284,7 +307,7 @@ test('normalizeLeadFromRemote preserves full serviceLogs metadata from JSON stri
 
   assert.equal(normalizedFromString.serviceLogs?.length, 1);
   assert.equal(normalizedFromString.serviceLogs?.[0].contactType, 'WhatsApp');
-  assert.equal(normalizedFromString.serviceLogs?.[0].targetStatus, 'Reunião / Proposta');
+  assert.equal(normalizedFromString.serviceLogs?.[0].targetStatus, 'Proposta Enviada');
   assert.equal(normalizedFromString.serviceLogs?.[0].author, 'Cláudio');
   assert.equal(normalizedFromString.serviceLogs?.[0].content, 'Enviou briefing completo por mensagem.');
 
@@ -307,7 +330,7 @@ test('mergeRemoteLeads preserves local serviceLogs when remote Sheet lacks servi
         timestamp: '17/11/2026 12:00',
         author: 'Cláudio',
         contactType: 'Pessoal',
-        targetStatus: 'Reunião / Proposta',
+        targetStatus: 'Proposta Enviada',
         content: 'Visita presencial concluída.',
       },
     ],
@@ -407,7 +430,7 @@ test('mergeLeadBeforeSheetPush merges remote partner serviceLogs without overwri
         timestamp: '24/11/2026 15:00',
         author: 'Cláudio',
         contactType: 'Ligação',
-        targetStatus: 'Reunião / Proposta',
+        targetStatus: 'Proposta Enviada',
         content: 'Ligação feita por Cláudio.',
       },
     ],
@@ -463,7 +486,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     timestamp: '25/11/2026 09:30',
     author: 'Cláudio',
     contactType: 'WhatsApp' as const,
-    targetStatus: 'Reunião / Proposta' as const,
+    targetStatus: 'Proposta Enviada' as const,
     content: 'Atendimento real salvo no Sheets.',
   };
   const storeExtraLog = {
@@ -471,7 +494,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     timestamp: '25/11/2026 09:31',
     author: 'Elis',
     contactType: 'Pessoal' as const,
-    targetStatus: 'Reunião / Proposta' as const,
+    targetStatus: 'Proposta Enviada' as const,
     content: 'Visita confirmada pela Elis.',
   };
 
@@ -480,7 +503,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     ...sampleLeads[0],
     updatedAt: '2026-11-25T09:30:05.000Z',
     callCount: 2,
-    status: 'Reunião / Proposta',
+    status: 'Proposta Enviada',
     serviceLogs: [newLog, oldLog],
   };
   const staleStoreLead: Lead = {
@@ -491,7 +514,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     serviceLogs: [oldLog],
   };
   const mergedStale = mergeLocalMutationWithLatest(queuedLead, staleStoreLead, new Set());
-  assert.equal(mergedStale.status, 'Reunião / Proposta');
+  assert.equal(mergedStale.status, 'Proposta Enviada');
   assert.equal(mergedStale.callCount, 2);
   assert.deepEqual(
     mergedStale.serviceLogs?.map((l) => l.id),
@@ -503,7 +526,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
     ...sampleLeads[0],
     updatedAt: '2026-11-25T09:31:00.000Z',
     callCount: 2,
-    status: 'Reunião / Proposta',
+    status: 'Proposta Enviada',
     notes: 'Atualizado pela Elis',
     serviceLogs: [storeExtraLog, oldLog],
   };
@@ -569,7 +592,7 @@ test('getMeetingRadarSummary orders meetings chronologically and counts pending 
       ...sampleLeads[0],
       id: 'm-later',
       companyName: 'Empresa Semana',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       nextFollowUp: '2026-11-18',
       meetingTime: '10:00',
       prototypeStatus: 'ready',
@@ -578,7 +601,7 @@ test('getMeetingRadarSummary orders meetings chronologically and counts pending 
       ...sampleLeads[0],
       id: 'm-today-late',
       companyName: 'Empresa Tarde',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       nextFollowUp: '2026-11-13',
       meetingTime: '16:00',
       prototypeStatus: 'in_progress',
@@ -658,7 +681,7 @@ test('getOwnerInitial, formatCompactLeadSubline, and getCardPrimaryStatusBadge r
 
   const meetingLead: Lead = {
     ...sampleLeads[0],
-    status: 'Reunião / Proposta',
+    status: 'Proposta Enviada',
     nextFollowUp: '2026-11-30',
     meetingTime: '14:00',
     prototypeStatus: 'pending',
@@ -712,7 +735,7 @@ test('smart agenda grouping, quick filters, day badge formatting, and prototype 
       id: 'a-overdue',
       companyName: 'Atrasada Solar',
       contactName: 'Heitor',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       nextFollowUp: '2026-11-26',
       meetingTime: '11:00',
       prototypeStatus: 'pending',
@@ -722,7 +745,7 @@ test('smart agenda grouping, quick filters, day badge formatting, and prototype 
       id: 'a-today',
       companyName: 'Hoje Clínica',
       contactName: 'Camila',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       nextFollowUp: '2026-11-28',
       meetingTime: '15:00',
       prototypeStatus: 'in_progress',
@@ -801,7 +824,7 @@ test('unified agenda includes meetings, nextCallDate callbacks, and non-meeting 
       id: 'u-meeting-and-call',
       companyName: 'Clínica Sorriso',
       contactName: 'Camila',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       nextFollowUp: '2026-12-06',
       meetingTime: '14:00',
       prototypeStatus: 'in_progress',
@@ -1159,6 +1182,194 @@ test('computeLeadInteractionStats keeps channel pills and total aligned with lea
     total: 3,
   });
 });
+
+test('formatPhoneMaskBR formats landline (10 digits) and mobile (11 digits) cleanly', () => {
+  assert.equal(formatPhoneMaskBR('54999999999'), '(54) 99999-9999');
+  assert.equal(formatPhoneMaskBR('5432834732'), '(54) 3283-4732');
+  assert.equal(formatPhoneMaskBR('(54) 9 8116-4282'), '(54) 98116-4282');
+  assert.equal(formatPhoneMaskBR('54'), '(54');
+  assert.equal(formatPhoneMaskBR(''), '');
+});
+
+test('detectDigitalPresenceTarget identifies Instagram, Google Maps/Share, and Facebook URLs', () => {
+  assert.equal(detectDigitalPresenceTarget('https://www.instagram.com/clinica'), 'instagramUrl');
+  assert.equal(detectDigitalPresenceTarget('https://maps.app.goo.gl/abc123'), 'googleBusinessUrl');
+  assert.equal(detectDigitalPresenceTarget('https://share.google/xyz'), 'googleBusinessUrl');
+  assert.equal(detectDigitalPresenceTarget('https://www.google.com/maps/place/Test'), 'googleBusinessUrl');
+  assert.equal(detectDigitalPresenceTarget('https://facebook.com/minhaempresa'), 'facebookUrl');
+  assert.equal(detectDigitalPresenceTarget('https://minhaempresa.com.br'), null);
+});
+
+test('NEW_PROSPECT_DIAGNOSTIC_TAGS and buildNicheCatalog combine selections cleanly', () => {
+  const after1 = toggleDiagnosticTag('', 'Sem Site', NEW_PROSPECT_DIAGNOSTIC_TAGS);
+  const after2 = toggleDiagnosticTag(after1, 'Poucas Avaliações', NEW_PROSPECT_DIAGNOSTIC_TAGS);
+  assert.equal(after2, 'Sem Site, Poucas Avaliações');
+
+  const catalog = buildNicheCatalog(['Clínica', 'Imobiliária', 'Advocacia'], ['Odontologia']);
+  assert.ok(catalog.includes('Serviços / Manutenção'));
+  assert.ok(catalog.includes('Clínica / Saúde'));
+  assert.ok(catalog.includes('Imobiliária'));
+  assert.ok(catalog.includes('Odontologia'));
+  assert.equal(catalog.filter((item) => item.toLowerCase() === 'advocacia').length, 1);
+});
+
+test('getCallReturnDueCount, getCallReturnBadge, sortLeadsByPriority, and getCardProposalContractBadge handle Kanban urgency & badges', async () => {
+  const {
+    getCallReturnBadge,
+    getCallReturnDueCount,
+    getCardProposalContractBadge,
+    sortLeadsByPriority,
+  } = await import('./crmLogic');
+
+  const now = new Date('2026-12-04T16:30:00');
+
+  const overdueYesterday: Lead = {
+    ...sampleLeads[0],
+    id: 'p-overdue-yday',
+    status: 'Para Prospectar',
+    nextFollowUp: '',
+    nextCallDate: '2026-12-03',
+    nextCallTime: '14:00',
+    callCount: 2,
+    serviceLogs: [{ id: 'l1', timestamp: '03/12/2026 10:00', author: 'Cláudio', content: 'A' }],
+  };
+  const overdueTodayPastHour: Lead = {
+    ...sampleLeads[0],
+    id: 'p-overdue-hour',
+    status: 'Interesse / Conversa',
+    nextFollowUp: '',
+    nextCallDate: '2026-12-04',
+    nextCallTime: '16:00',
+    callCount: 1,
+    serviceLogs: [{ id: 'l2', timestamp: '04/12/2026 09:00', author: 'Elis', content: 'B' }],
+  };
+  const dueTodayLater: Lead = {
+    ...sampleLeads[0],
+    id: 'p-today-later',
+    status: 'Para Prospectar',
+    nextFollowUp: '',
+    nextCallDate: '2026-12-04',
+    nextCallTime: '17:00',
+    callCount: 1,
+    serviceLogs: [{ id: 'l3', timestamp: '04/12/2026 10:00', author: 'Cláudio', content: 'C' }],
+  };
+  const newZeroCalls: Lead = {
+    ...sampleLeads[0],
+    id: 'p-new-zero',
+    status: 'Para Prospectar',
+    nextFollowUp: '',
+    nextCallDate: '',
+    callCount: 0,
+    serviceLogs: [],
+    updatedAt: '2026-12-04T12:00:00.000Z',
+  };
+  const futureCallback: Lead = {
+    ...sampleLeads[0],
+    id: 'p-future',
+    status: 'Para Prospectar',
+    nextFollowUp: '',
+    nextCallDate: '2026-12-08',
+    nextCallTime: '09:10',
+    callCount: 1,
+    serviceLogs: [{ id: 'l4', timestamp: '04/12/2026 11:00', author: 'Elis', content: 'D' }],
+  };
+  const closedWithDueDate: Lead = {
+    ...sampleLeads[2],
+    id: 'p-closed',
+    status: 'Fechado (Ganho)',
+    nextCallDate: '2026-12-03',
+  };
+
+  assert.equal(
+    getCallReturnDueCount(
+      [overdueYesterday, overdueTodayPastHour, dueTodayLater, newZeroCalls, futureCallback, closedWithDueDate],
+      now
+    ),
+    3
+  );
+
+  assert.equal(
+    filterLeads(
+      [overdueYesterday, dueTodayLater, newZeroCalls, futureCallback, closedWithDueDate],
+      { onlyCallReturnDue: true },
+      now
+    ).length,
+    2
+  );
+
+  assert.deepEqual(getCallReturnBadge(overdueTodayPastHour, now), {
+    urgency: 'overdue',
+    isOverdue: true,
+    label: '⚠️ Retorno Atrasado: 04/12 16:00',
+  });
+  assert.deepEqual(getCallReturnBadge(dueTodayLater, now), {
+    urgency: 'today',
+    isOverdue: false,
+    label: '🔥 Retorno Hoje: 17:00',
+  });
+  assert.deepEqual(getCallReturnBadge(futureCallback, now), {
+    urgency: 'future',
+    isOverdue: false,
+    label: '📞 Retorno: 08/12 09:10',
+  });
+
+  const sorted = sortLeadsByPriority(
+    [futureCallback, newZeroCalls, dueTodayLater, overdueYesterday],
+    now
+  );
+  assert.deepEqual(
+    sorted.map((l) => l.id),
+    ['p-overdue-yday', 'p-today-later', 'p-new-zero', 'p-future']
+  );
+
+  assert.equal(getCardProposalContractBadge({ status: 'Para Prospectar' }, false)?.label, undefined);
+  assert.equal(getCardProposalContractBadge({ status: 'Proposta Enviada' }, false)?.label, '📄 Proposta');
+  assert.equal(
+    getCardProposalContractBadge({ status: 'Agendados', contractStatus: 'contract_generated' }, false)?.label,
+    '✍️ Contrato Enviado'
+  );
+  assert.equal(
+    getCardProposalContractBadge({ status: 'Para Prospectar' }, true)?.label,
+    '📄 Proposta'
+  );
+});
+
+test('normalizeLeadFromRemote pads H:mm times and mergeRemoteLeads preserves followUpOwner on legacy Sheets', () => {
+  const normalized = normalizeLeadFromRemote(
+    {
+      id: 'l-time-1',
+      companyName: 'Clínica Norte',
+      nextCallDate: '2026-12-10',
+      nextCallTime: '9:05',
+      meetingTime: '8:30',
+      followUpOwner: 'Elis',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    },
+    'Cláudio'
+  );
+  assert.equal(normalized.nextCallTime, '09:05');
+  assert.equal(normalized.meetingTime, '08:30');
+  assert.equal(normalized.followUpOwner, 'Elis');
+
+  const localAssigned: Lead = {
+    ...normalized,
+    followUpOwner: 'Elis',
+    updatedAt: '2026-12-08T10:00:00.000Z',
+  };
+  const remoteWithoutCol = normalizeLeadFromRemote(
+    {
+      id: 'l-time-1',
+      companyName: 'Clínica Norte',
+      updatedAt: '2026-12-08T11:00:00.000Z',
+    },
+    'Cláudio'
+  );
+  const merged = mergeRemoteLeads([localAssigned], [remoteWithoutCol], true, {
+    hasFollowUpOwnerColumn: false,
+  });
+  assert.equal(merged[0].followUpOwner, 'Elis');
+});
+
 
 
 

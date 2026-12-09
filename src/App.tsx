@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AgendaView } from './components/AgendaView';
 import { DashboardView } from './components/DashboardView';
 import { Header } from './components/Header';
@@ -9,12 +9,19 @@ import { NewProspectModal } from './components/NewProspectModal';
 import { PartnerSelectModal } from './components/PartnerSelectModal';
 import { ContractAcceptedPayload, PublicProposalView } from './components/PublicProposalView';
 import { QuotesView } from './components/QuotesView';
+import { ReminderAlertManager } from './components/ReminderAlertManager';
 import { SettingsModal } from './components/SettingsModal';
 import { TableView } from './components/TableView';
 import { ToastContainer } from './components/ToastContainer';
 import { useCrmStore } from './hooks/useCrmStore';
 import { useQuotesStore } from './hooks/useQuotesStore';
 import { AppView, Lead, LeadStatus, QuoteProposal, ServiceLog } from './types/crm';
+import {
+  loadSoundMutedPreference,
+  playReminderChime,
+  saveSoundMutedPreference,
+  unlockAudioContext,
+} from './utils/audioAlert';
 import { generateUuid } from './utils/crmLogic';
 import {
   resolvePublicProposalAutoApproveFromLocation,
@@ -59,6 +66,7 @@ export default function App() {
     updateLead,
     moveLeadStatus,
     incrementCall,
+    quickNoAnswerPlus2d,
     deleteLead,
     setActiveUser,
     confirmActivePartner,
@@ -71,6 +79,14 @@ export default function App() {
   } = useCrmStore();
 
   const { quotes, upsertQuote, updateQuoteStatus, deleteQuote } = useQuotesStore();
+
+  const quoteLeadIds = useMemo(
+    () =>
+      new Set(
+        quotes.map((q) => q.leadId).filter((id): id is string => Boolean(id))
+      ),
+    [quotes]
+  );
 
   const [publicProposalId, setPublicProposalId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -87,9 +103,39 @@ export default function App() {
   const [newModalStatus, setNewModalStatus] = useState<LeadStatus>('Para Prospectar');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [callReturnDueOnly, setCallReturnDueOnly] = useState(false);
   const [prototypeQueueOnly, setPrototypeQueueOnly] = useState(false);
+  const [isSoundMuted, setIsSoundMuted] = useState<boolean>(loadSoundMutedPreference);
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleUnlock = () => {
+      unlockAudioContext();
+    };
+    window.addEventListener('pointerdown', handleUnlock, { once: true });
+    window.addEventListener('keydown', handleUnlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, []);
+
+  const handleToggleSoundMute = useCallback(() => {
+    setIsSoundMuted((prev) => {
+      const next = !prev;
+      saveSoundMutedPreference(next);
+      if (!next) {
+        unlockAudioContext();
+        playReminderChime(true);
+        pushToast('Som de alertas ativado!', 'info');
+      } else {
+        pushToast('Alertas sonoros silenciados.', 'info');
+      }
+      return next;
+    });
+  }, [pushToast]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -157,7 +203,7 @@ export default function App() {
       );
       const quoteLog = buildQuoteServiceLog(quote, totals, settings.activeUser);
       const shouldAdvance = shouldAutoAdvanceLeadToProposal(targetLead.status);
-      const nextStatus: LeadStatus = shouldAdvance ? 'Reunião / Proposta' : targetLead.status;
+      const nextStatus: LeadStatus = shouldAdvance ? 'Proposta Enviada' : targetLead.status;
       const syncedScopes = extractDeliverablesForLeadScopes(quote.items);
 
       const updatedLead: Lead = {
@@ -175,7 +221,7 @@ export default function App() {
       };
 
       const toastMsg = shouldAdvance
-        ? `PDF ${quote.code} gerado! Lead movido para "Reunião / Proposta" com escopo e valores sincronizados.`
+        ? `PDF ${quote.code} gerado! Lead movido para "Proposta Enviada" com escopo e valores sincronizados.`
         : `PDF ${quote.code} gerado e sincronizado no card de ${targetLead.companyName}!`;
 
       updateLead(updatedLead, toastMsg);
@@ -197,13 +243,13 @@ export default function App() {
         id: generateUuid(),
         timestamp,
         author: contract.clientLegalName || target.contactName || 'Cliente',
-        targetStatus: 'Reunião / Proposta',
+        targetStatus: 'Proposta Enviada',
         content: '✍️ Proposta aceita e contrato gerado no Autentique',
       };
 
       const updatedLead: Lead = {
         ...target,
-        status: 'Reunião / Proposta',
+        status: 'Proposta Enviada',
         ...(typeof contract.setupValue === 'number' && contract.setupValue > 0
           ? { estimatedValue: contract.setupValue }
           : {}),
@@ -254,6 +300,8 @@ export default function App() {
         isConnected={isConnected}
         isSyncing={isSyncing}
         isSavingToSheets={isSavingToSheets}
+        isSoundMuted={isSoundMuted}
+        onToggleSoundMute={handleToggleSoundMute}
         onChangeActiveUser={setActiveUser}
         onManualSync={() => {
           void syncFromSheets();
@@ -262,15 +310,44 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      <main className="flex-1 max-w-[1760px] w-full min-w-0 mx-auto px-3 sm:px-5 pt-28 md:pt-[76px] pb-6">
+      <main className="flex-1 max-w-[1760px] w-full min-w-0 mx-auto px-3 sm:px-5 pt-28 md:pt-[70px] pb-4">
         {activeView === 'kanban' && (
           <>
             <MeetingRadarBar
               leads={leads}
               overdueFilterActive={overdueOnly}
+              callReturnFilterActive={callReturnDueOnly}
               prototypeQueueActive={prototypeQueueOnly}
-              onToggleOverdueFilter={() => setOverdueOnly((prev) => !prev)}
-              onTogglePrototypeQueue={() => setPrototypeQueueOnly((prev) => !prev)}
+              onToggleOverdueFilter={() => {
+                setOverdueOnly((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setCallReturnDueOnly(false);
+                    setPrototypeQueueOnly(false);
+                  }
+                  return next;
+                });
+              }}
+              onToggleCallReturnFilter={() => {
+                setCallReturnDueOnly((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setOverdueOnly(false);
+                    setPrototypeQueueOnly(false);
+                  }
+                  return next;
+                });
+              }}
+              onTogglePrototypeQueue={() => {
+                setPrototypeQueueOnly((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setOverdueOnly(false);
+                    setCallReturnDueOnly(false);
+                  }
+                  return next;
+                });
+              }}
               onSelectLead={handleSelectLead}
               onOpenAgenda={() => setActiveView('agenda')}
             />
@@ -278,14 +355,19 @@ export default function App() {
             <KanbanBoard
               leads={leads}
               teamMembers={settings.teamMembers}
+              quoteLeadIds={quoteLeadIds}
               overdueOnly={overdueOnly}
+              callReturnDueOnly={callReturnDueOnly}
               prototypeQueueOnly={prototypeQueueOnly}
               onClearQuickFilters={() => {
                 setOverdueOnly(false);
+                setCallReturnDueOnly(false);
                 setPrototypeQueueOnly(false);
               }}
               onSelectLead={handleSelectLead}
               onIncrementCall={incrementCall}
+              onQuickNoAnswerPlus2d={quickNoAnswerPlus2d}
+              onCopyPhone={(phone) => pushToast(`Telefone copiado: ${phone}`, 'info')}
               onMoveStatus={moveLeadStatus}
               onOpenNewProspect={handleOpenNewProspect}
             />
@@ -345,6 +427,7 @@ export default function App() {
         defaultOwner={settings.activeUser}
         defaultStatus={newModalStatus}
         teamMembers={settings.teamMembers}
+        existingNiches={leads.map((l) => l.niche).filter(Boolean)}
         onClose={() => setIsNewModalOpen(false)}
         onCreate={createLead}
       />
@@ -387,6 +470,18 @@ export default function App() {
         teamMembers={settings.teamMembers}
         initialSelected={settings.activeUser}
         onConfirm={confirmActivePartner}
+      />
+
+      <ReminderAlertManager
+        leads={leads}
+        teamMembers={settings.teamMembers}
+        activeUser={settings.activeUser}
+        partnerConfirmed={partnerConfirmed}
+        isSoundMuted={isSoundMuted}
+        onOpenLead={handleSelectLead}
+        onUpdateLead={(updated, toastLabel) =>
+          updateLead(updated, toastLabel ?? 'Agenda atualizada!')
+        }
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSeedLeads, DEFAULT_SETTINGS } from '../data/seedLeads';
 import { AgencySettings, Lead, LeadStatus, ServiceLog, ToastMessage } from '../types/crm';
 import {
+  buildQuickNoAnswerOutcome,
   DEFAULT_PROTOTYPE_CHECKLIST,
   generateUuid,
   mergeLeadBeforeSheetPush,
@@ -73,6 +74,9 @@ export interface NewLeadInput {
   owner: string;
   estimatedValue: number;
   nextFollowUp: string;
+  nextCallDate?: string;
+  nextCallTime?: string;
+  followUpOwner?: string;
   notes: string;
 }
 
@@ -329,6 +333,7 @@ export function useCrmStore() {
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
               hasNextCallColumns: workspace.hasNextCallColumns,
+              hasFollowUpOwnerColumn: workspace.hasFollowUpOwnerColumn,
               hasProposalColumns: workspace.hasProposalColumns,
               hasCustomLinksColumn: workspace.hasCustomLinksColumn,
             })
@@ -400,14 +405,20 @@ export function useCrmStore() {
         callCount: 0,
         estimatedValue: Math.max(0, Number(input.estimatedValue) || 0),
         nextFollowUp: input.nextFollowUp || '',
+        nextCallDate: input.nextCallDate || '',
         notes: input.notes.trim(),
         serviceLogs: [],
-        meetingTime: '',
+        meetingTime: input.nextFollowUp && input.nextCallTime ? input.nextCallTime.trim() : '',
         meetingFormat: 'Online / Meet',
         meetingUrl: '',
         prototypeStatus: 'pending',
         prototypeUrl: '',
         prototypeChecklist: { ...DEFAULT_PROTOTYPE_CHECKLIST },
+        nextCallTime: input.nextCallDate && input.nextCallTime ? input.nextCallTime.trim() : '',
+        followUpOwner:
+          input.nextCallDate || input.nextFollowUp
+            ? (input.followUpOwner || input.owner || settings.activeUser).trim()
+            : '',
         proposalScopes: [...DEFAULT_PROPOSAL_SCOPES],
         proposalScopeNotes: '',
         proposalMonthlyFee: 0,
@@ -518,6 +529,24 @@ export function useCrmStore() {
     [commitLeads, pushToast, settings.activeUser, settings.appsScriptUrl, syncInBackground]
   );
 
+  const quickNoAnswerPlus2d = useCallback(
+    (leadId: string) => {
+      const existing = leadsRef.current.find((l) => l.id === leadId);
+      if (!existing) return;
+
+      lastLocalMutationAtRef.current = Date.now();
+      const updatedLead: Lead = {
+        ...buildQuickNoAnswerOutcome(existing, 'Ligação', settings.activeUser),
+        updatedAt: new Date().toISOString(),
+      };
+
+      commitLeads((prev) => prev.map((lead) => (lead.id === leadId ? updatedLead : lead)));
+      pushToast('📵 Não atendeu registrado — retorno agendado para +2 dias!', 'success');
+      void syncInBackground(settings.appsScriptUrl, { action: 'update', lead: updatedLead });
+    },
+    [commitLeads, pushToast, settings.activeUser, settings.appsScriptUrl, syncInBackground]
+  );
+
   const deleteLead = useCallback(
     (leadId: string) => {
       lastLocalMutationAtRef.current = Date.now();
@@ -533,9 +562,7 @@ export function useCrmStore() {
       setSettings((prev) => ({ ...prev, activeUser: user }));
       setPartnerConfirmed(true);
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, user, false, {
-          ignoreGrace: true,
-        });
+        void silentRefreshFromSheets(settings.appsScriptUrl, user, false);
       }
     },
     [settings.appsScriptUrl, silentRefreshFromSheets]
@@ -547,9 +574,7 @@ export function useCrmStore() {
       setPartnerConfirmed(true);
       pushToast(`Operando como ${partner}!`, 'success');
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false, {
-          ignoreGrace: true,
-        });
+        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false);
       }
     },
     [pushToast, settings.appsScriptUrl, silentRefreshFromSheets]
@@ -674,6 +699,7 @@ export function useCrmStore() {
               unparsedServiceLogIds: unparsedSet,
               hasMeetingColumns: workspace.hasMeetingColumns,
               hasNextCallColumns: workspace.hasNextCallColumns,
+              hasFollowUpOwnerColumn: workspace.hasFollowUpOwnerColumn,
               hasProposalColumns: workspace.hasProposalColumns,
               hasCustomLinksColumn: workspace.hasCustomLinksColumn,
             })
@@ -831,6 +857,7 @@ export function useCrmStore() {
     updateLead,
     moveLeadStatus,
     incrementCall,
+    quickNoAnswerPlus2d,
     deleteLead,
     setActiveUser,
     confirmActivePartner,

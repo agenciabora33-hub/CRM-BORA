@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Check, Plus, Sparkles, X } from 'lucide-react';
 import { LEAD_STATUSES, LeadStatus } from '../types/crm';
-import { NICHE_SUGGESTIONS } from '../utils/crmLogic';
+import {
+  buildNicheCatalog,
+  detectDigitalPresenceTarget,
+  DigitalUrlFieldTarget,
+  formatPhoneMaskBR,
+  getTodayIsoDate,
+  loadCustomNichesFromStorage,
+  NEW_PROSPECT_DIAGNOSTIC_TAGS,
+  NEW_PROSPECT_VALUE_SHORTCUTS,
+  parseDiagnosticValue,
+  saveCustomNicheToStorage,
+  toggleDiagnosticTag,
+} from '../utils/crmLogic';
 import { NewLeadInput } from '../hooks/useCrmStore';
 
 interface NewProspectModalProps {
@@ -9,18 +21,23 @@ interface NewProspectModalProps {
   defaultOwner: string;
   defaultStatus: LeadStatus;
   teamMembers: [string, string];
+  existingNiches?: string[];
   onClose: () => void;
   onCreate: (input: NewLeadInput) => void;
 }
+
+const ADD_NEW_NICHE_OPTION = '__add_new__';
 
 export function NewProspectModal({
   isOpen,
   defaultOwner,
   defaultStatus,
   teamMembers,
+  existingNiches = [],
   onClose,
   onCreate,
 }: NewProspectModalProps) {
+  // Keep all hooks unconditional at the top
   const [companyName, setCompanyName] = useState('');
   const [phone, setPhone] = useState('');
   const [contactName, setContactName] = useState('');
@@ -28,22 +45,34 @@ export function NewProspectModal({
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [googleBusinessUrl, setGoogleBusinessUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
-  const [facebookUrl, setFacebookUrl] = useState('');
-  const [otherSocialUrl, setOtherSocialUrl] = useState('');
+  const [socialOrOtherUrl, setSocialOrOtherUrl] = useState('');
   const [niche, setNiche] = useState('');
+  const [customNiches, setCustomNiches] = useState<string[]>(() => loadCustomNichesFromStorage());
+  const [isAddingNiche, setIsAddingNiche] = useState(false);
+  const [newNicheDraft, setNewNicheDraft] = useState('');
   const [status, setStatus] = useState<LeadStatus>(defaultStatus);
   const [owner, setOwner] = useState(defaultOwner);
   const [estimatedValue, setEstimatedValue] = useState('');
-  const [nextFollowUp, setNextFollowUp] = useState('');
+  const [nextReturnDate, setNextReturnDate] = useState('');
+  const [nextReturnTime, setNextReturnTime] = useState('');
+  const [followUpOwner, setFollowUpOwner] = useState(defaultOwner);
   const [notes, setNotes] = useState('');
+  const [autoMoveHint, setAutoMoveHint] = useState('');
   const [error, setError] = useState('');
 
   const companyInputRef = useRef<HTMLInputElement>(null);
+  const newNicheInputRef = useRef<HTMLInputElement>(null);
+  const autoHintTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setStatus(defaultStatus);
       setOwner(defaultOwner);
+      setFollowUpOwner(defaultOwner);
+      setCustomNiches(loadCustomNichesFromStorage());
+      setIsAddingNiche(false);
+      setNewNicheDraft('');
+      setAutoMoveHint('');
       setError('');
       window.setTimeout(() => {
         companyInputRef.current?.focus();
@@ -51,7 +80,39 @@ export function NewProspectModal({
     }
   }, [defaultOwner, defaultStatus, isOpen]);
 
+  useEffect(() => {
+    if (isAddingNiche) {
+      window.setTimeout(() => {
+        newNicheInputRef.current?.focus();
+      }, 20);
+    }
+  }, [isAddingNiche]);
+
+  useEffect(() => {
+    return () => {
+      if (autoHintTimerRef.current) {
+        window.clearTimeout(autoHintTimerRef.current);
+      }
+    };
+  }, []);
+
   if (!isOpen) return null;
+
+  const nicheOptions = buildNicheCatalog(
+    [...existingNiches, ...(niche ? [niche] : [])],
+    customNiches
+  );
+  const { selectedTags } = parseDiagnosticValue(websiteOrSocial, NEW_PROSPECT_DIAGNOSTIC_TAGS);
+
+  const showHint = (message: string) => {
+    setAutoMoveHint(message);
+    if (autoHintTimerRef.current) {
+      window.clearTimeout(autoHintTimerRef.current);
+    }
+    autoHintTimerRef.current = window.setTimeout(() => {
+      setAutoMoveHint('');
+    }, 2600);
+  };
 
   const resetForNext = () => {
     setCompanyName('');
@@ -61,16 +122,72 @@ export function NewProspectModal({
     setWebsiteUrl('');
     setGoogleBusinessUrl('');
     setInstagramUrl('');
-    setFacebookUrl('');
-    setOtherSocialUrl('');
+    setSocialOrOtherUrl('');
     setNiche('');
+    setIsAddingNiche(false);
+    setNewNicheDraft('');
     setEstimatedValue('');
-    setNextFollowUp('');
+    setNextReturnDate('');
+    setNextReturnTime('');
+    setFollowUpOwner(defaultOwner);
     setNotes('');
+    setAutoMoveHint('');
     setError('');
     window.setTimeout(() => {
       companyInputRef.current?.focus();
     }, 30);
+  };
+
+  const handleSmartUrlChange = (
+    sourceField: DigitalUrlFieldTarget | 'otherSocialUrl',
+    rawValue: string
+  ) => {
+    const detected = detectDigitalPresenceTarget(rawValue);
+    const trimmed = rawValue.trim();
+
+    if (detected && detected !== sourceField) {
+      // Clear source field because the pasted/entered URL belongs elsewhere
+      if (sourceField === 'websiteUrl') setWebsiteUrl('');
+      if (sourceField === 'googleBusinessUrl') setGoogleBusinessUrl('');
+      if (sourceField === 'instagramUrl') setInstagramUrl('');
+      if (sourceField === 'facebookUrl' || sourceField === 'otherSocialUrl') {
+        setSocialOrOtherUrl('');
+      }
+
+      if (detected === 'instagramUrl') {
+        setInstagramUrl(trimmed);
+        showHint('Movido para Instagram');
+        return;
+      }
+      if (detected === 'googleBusinessUrl') {
+        setGoogleBusinessUrl(trimmed);
+        showHint('Movido para Google Meu Negócio');
+        return;
+      }
+      if (detected === 'facebookUrl') {
+        setSocialOrOtherUrl(trimmed);
+        showHint('Movido para Facebook / Outras mídias');
+        return;
+      }
+    }
+
+    if (sourceField === 'websiteUrl') setWebsiteUrl(rawValue);
+    else if (sourceField === 'googleBusinessUrl') setGoogleBusinessUrl(rawValue);
+    else if (sourceField === 'instagramUrl') setInstagramUrl(rawValue);
+    else setSocialOrOtherUrl(rawValue);
+  };
+
+  const handleConfirmAddNiche = () => {
+    const clean = newNicheDraft.trim();
+    if (!clean) {
+      setIsAddingNiche(false);
+      return;
+    }
+    const updated = saveCustomNicheToStorage(clean);
+    setCustomNiches(updated);
+    setNiche(clean);
+    setNewNicheDraft('');
+    setIsAddingNiche(false);
   };
 
   const handleSave = (keepOpen: boolean) => {
@@ -80,6 +197,10 @@ export function NewProspectModal({
       return;
     }
 
+    const socialTrimmed = socialOrOtherUrl.trim();
+    const isFacebookLink = detectDigitalPresenceTarget(socialTrimmed) === 'facebookUrl';
+    const isMeetingStage = status === 'Agendados' || status === 'Proposta Enviada';
+
     onCreate({
       companyName,
       phone,
@@ -88,13 +209,16 @@ export function NewProspectModal({
       websiteUrl,
       googleBusinessUrl,
       instagramUrl,
-      facebookUrl,
-      otherSocialUrl,
+      facebookUrl: isFacebookLink ? socialTrimmed : '',
+      otherSocialUrl: isFacebookLink ? '' : socialTrimmed,
       niche,
       status,
       owner,
       estimatedValue: Number(estimatedValue) || 0,
-      nextFollowUp,
+      nextFollowUp: isMeetingStage ? nextReturnDate : '',
+      nextCallDate: isMeetingStage ? '' : nextReturnDate,
+      nextCallTime: nextReturnTime,
+      followUpOwner,
       notes,
     });
 
@@ -106,38 +230,51 @@ export function NewProspectModal({
     }
   };
 
+  const setQuickReturnOffset = (days: number) => {
+    const target = new Date();
+    target.setDate(target.getDate() + days);
+    setNextReturnDate(getTodayIsoDate(target));
+  };
+
+  const todayIso = getTodayIsoDate();
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrowIso = getTodayIsoDate(tomorrowDate);
+
+  const labelClass = 'block text-xs font-semibold text-white mb-1 truncate';
   const inputClass =
-    'w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
+    'w-full rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-prospect-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-4"
+      data-testid="new-prospect-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-[2px] p-3 sm:p-4"
     >
-      <div className="bg-[#111114] border border-zinc-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-        {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+      <div className="bg-[#15151B] border border-[#2E2E38] rounded-xl shadow-2xl w-full max-w-2xl max-h-[95vh] flex flex-col overflow-hidden text-white">
+        {/* Compact Modal Header */}
+        <div className="px-5 py-3 border-b border-[#2E2E38] bg-[#0D0D12] flex items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 id="new-prospect-title" className="font-display text-base font-bold tracking-tight text-zinc-50">
+            <h2 id="new-prospect-title" className="font-display text-base font-bold tracking-tight text-white">
               Novo Prospect
             </h2>
-            <p className="text-xs text-zinc-400">
-              Preenchimento rápido para prospecção ativa de sites.
+            <p className="text-[11px] text-zinc-300">
+              Cadastro ágil de alta velocidade para prospecção ativa.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar modal Novo Prospect"
-            className="p-1.5 rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg border border-[#2E2E38] bg-[#15151B] text-white hover:border-zinc-500 transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Form Body + Pinned Footer */}
+        {/* Compact Form Body + Pinned Footer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -145,11 +282,11 @@ export function NewProspectModal({
           }}
           className="flex-1 flex flex-col min-h-0"
         >
-          <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
-            {/* Primary top fields */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="sm:col-span-2">
-                <label htmlFor="np-company" className="block text-xs font-medium text-zinc-200 mb-1">
+          <div className="flex-1 overflow-y-auto modal-scroll px-5 py-3.5 flex flex-col gap-3">
+            {/* Row 1: 3-column Identity & Contact */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div className="sm:col-span-5">
+                <label htmlFor="np-company" className={labelClass}>
                   Nome da Empresa <span className="text-red-400">*</span>
                 </label>
                 <input
@@ -161,32 +298,33 @@ export function NewProspectModal({
                     setCompanyName(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Ex: Clínica Odontológica Sorriso"
-                  className={`w-full rounded-md border px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none ${
+                  placeholder="Ex: Clínica Sorriso"
+                  className={`w-full rounded-lg border px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:outline-none ${
                     error
                       ? 'border-red-500 bg-red-950/30'
-                      : 'border-zinc-800 bg-[#09090B] focus:border-orange-500'
+                      : 'border-[#2E2E38] bg-[#0D0D12] focus:border-[#F97316]'
                   }`}
                 />
-                {error && <p className="text-xs text-red-400 mt-1">{error}</p>}
+                {error && <p className="text-[11px] text-red-400 mt-1">{error}</p>}
               </div>
 
-              <div>
-                <label htmlFor="np-phone" className="block text-xs font-medium text-zinc-200 mb-1">
+              <div className="sm:col-span-4">
+                <label htmlFor="np-phone" className={labelClass}>
                   Telefone / WhatsApp
                 </label>
                 <input
                   id="np-phone"
                   type="text"
+                  inputMode="tel"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="(11) 99999-9999"
-                  className={inputClass}
+                  onChange={(e) => setPhone(formatPhoneMaskBR(e.target.value))}
+                  placeholder="(54) 99999-9999"
+                  className={`${inputClass} font-mono tabular-nums`}
                 />
               </div>
 
-              <div>
-                <label htmlFor="np-contact" className="block text-xs font-medium text-zinc-200 mb-1">
+              <div className="sm:col-span-3">
+                <label htmlFor="np-contact" className={labelClass}>
                   Nome do Decisor
                 </label>
                 <input
@@ -198,68 +336,150 @@ export function NewProspectModal({
                   className={inputClass}
                 />
               </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="np-site-summary" className="block text-xs font-medium text-zinc-200 mb-1">
-                  Diagnóstico rápido da presença atual
-                </label>
-                <input
-                  id="np-site-summary"
-                  type="text"
-                  value={websiteOrSocial}
-                  onChange={(e) => setWebsiteOrSocial(e.target.value)}
-                  placeholder="Ex: Não possui site, site antigo sem responsividade..."
-                  className={inputClass}
-                />
-              </div>
             </div>
 
-            {/* Niche Quick Suggestions */}
-            <div>
-              <span className="block text-xs font-medium text-zinc-200 mb-1.5">Nicho / Segmento</span>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {NICHE_SUGGESTIONS.map((item) => {
-                  const selected = niche === item;
+            {/* Row 2: Quick Diagnostic with 1-click Multi-Select Pills */}
+            <div className="rounded-lg border border-[#2E2E38] bg-[#0D0D12]/60 p-2.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="np-site-summary" className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
+                  <span>Diagnóstico rápido da presença atual</span>
+                </label>
+                <span className="text-[10px] text-zinc-300 hidden sm:inline">
+                  Alimenta o Briefing Inicial
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1 sm:gap-1.5" data-testid="np-diagnostic-tags">
+                {NEW_PROSPECT_DIAGNOSTIC_TAGS.map((tag) => {
+                  const active = selectedTags.includes(tag);
                   return (
                     <button
-                      key={item}
+                      key={tag}
                       type="button"
-                      onClick={() => setNiche(item)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
-                        selected
-                          ? 'bg-[#F97316] text-white border-[#F97316]'
-                          : 'bg-[#18181B] text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:border-zinc-700'
+                      aria-pressed={active}
+                      onClick={() =>
+                        setWebsiteOrSocial((prev) =>
+                          toggleDiagnosticTag(prev, tag, NEW_PROSPECT_DIAGNOSTIC_TAGS)
+                        )
+                      }
+                      className={`px-1.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#F97316] border-[#F97316] text-white'
+                          : 'bg-[#15151B] border-[#2E2E38] text-white hover:border-[#F97316]/70'
                       }`}
                     >
-                      {item}
+                      {active ? `✓ ${tag}` : tag}
                     </button>
                   );
                 })}
               </div>
+
               <input
-                aria-label="Nicho personalizado"
+                id="np-site-summary"
                 type="text"
-                value={niche}
-                onChange={(e) => setNiche(e.target.value)}
-                placeholder="Selecione acima ou digite o segmento..."
-                className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                value={websiteOrSocial}
+                onChange={(e) => setWebsiteOrSocial(e.target.value)}
+                placeholder="Clique nas tags acima ou digite observação rápida do diagnóstico..."
+                className={inputClass}
               />
             </div>
 
-            {/* Secondary Fields */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* Row 3: 3-column Niche Dropdown (+ Add New), Initial Stage, Responsible */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label htmlFor="np-status" className="block text-xs font-medium text-zinc-200 mb-1">
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label htmlFor="np-niche" className="text-xs font-semibold text-white truncate">
+                    Nicho / Segmento
+                  </label>
+                  {!isAddingNiche && (
+                    <button
+                      type="button"
+                      data-testid="np-add-niche-shortcut"
+                      onClick={() => setIsAddingNiche(true)}
+                      className="text-[11px] font-semibold text-orange-400 hover:text-orange-300 cursor-pointer whitespace-nowrap"
+                    >
+                      + Novo
+                    </button>
+                  )}
+                </div>
+
+                {!isAddingNiche ? (
+                  <select
+                    id="np-niche"
+                    value={niche}
+                    onChange={(e) => {
+                      if (e.target.value === ADD_NEW_NICHE_OPTION) {
+                        setIsAddingNiche(true);
+                        return;
+                      }
+                      setNiche(e.target.value);
+                    }}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    <option value="" className="bg-[#15151B] text-zinc-300">
+                      Selecione o nicho...
+                    </option>
+                    {nicheOptions.map((item) => (
+                      <option key={item} value={item} className="bg-[#15151B] text-white">
+                        {item}
+                      </option>
+                    ))}
+                    <option value={ADD_NEW_NICHE_OPTION} className="bg-[#15151B] text-orange-400 font-semibold">
+                      + Adicionar novo nicho
+                    </option>
+                  </select>
+                ) : (
+                  <div className="flex items-center gap-1" data-testid="new-niche-inline-form">
+                    <input
+                      ref={newNicheInputRef}
+                      type="text"
+                      value={newNicheDraft}
+                      onChange={(e) => setNewNicheDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleConfirmAddNiche();
+                        } else if (e.key === 'Escape') {
+                          setIsAddingNiche(false);
+                        }
+                      }}
+                      placeholder="Novo nicho..."
+                      className={`${inputClass} flex-1 min-w-0`}
+                    />
+                    <button
+                      type="button"
+                      data-testid="save-new-niche-btn"
+                      onClick={handleConfirmAddNiche}
+                      aria-label="Salvar novo nicho"
+                      className="rounded-lg bg-[#F97316] hover:bg-[#EA580C] p-1.5 text-white cursor-pointer shrink-0"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingNiche(false)}
+                      aria-label="Cancelar novo nicho"
+                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-1.5 text-zinc-300 hover:text-white cursor-pointer shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="np-status" className={labelClass}>
                   Etapa inicial
                 </label>
                 <select
                   id="np-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as LeadStatus)}
-                  className={inputClass}
+                  className={`${inputClass} cursor-pointer`}
                 >
                   {LEAD_STATUSES.map((st) => (
-                    <option key={st} value={st} className="bg-[#18181B] text-zinc-100">
+                    <option key={st} value={st} className="bg-[#15151B] text-white">
                       {st}
                     </option>
                   ))}
@@ -267,27 +487,52 @@ export function NewProspectModal({
               </div>
 
               <div>
-                <label htmlFor="np-owner" className="block text-xs font-medium text-zinc-200 mb-1">
-                  Responsável
+                <label htmlFor="np-owner" className={labelClass}>
+                  Sócio Responsável
                 </label>
                 <select
                   id="np-owner"
                   value={owner}
                   onChange={(e) => setOwner(e.target.value)}
-                  className={inputClass}
+                  className={`${inputClass} cursor-pointer`}
                 >
                   {Array.from(new Set([...teamMembers, owner].filter(Boolean))).map((member) => (
-                    <option key={member} value={member} className="bg-[#18181B] text-zinc-100">
+                    <option key={member} value={member} className="bg-[#15151B] text-white">
                       {member}
                     </option>
                   ))}
                 </select>
               </div>
+            </div>
 
+            {/* Row 4: Estimated Value (+ Shortcuts) + Próximo Retorno (+ Hoje/Amanhã) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="np-value" className="block text-xs font-medium text-zinc-200 mb-1">
-                  Valor Estimado (R$)
-                </label>
+                <div className="flex items-center justify-between gap-1.5 mb-1">
+                  <label htmlFor="np-value" className="text-xs font-semibold text-white truncate">
+                    Valor Estimado (R$)
+                  </label>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {NEW_PROSPECT_VALUE_SHORTCUTS.map((val) => {
+                      const active = Number(estimatedValue) === val;
+                      const formatted = val.toLocaleString('pt-BR');
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setEstimatedValue(String(val))}
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums font-semibold cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#F97316] border-[#F97316] text-white'
+                              : 'bg-[#0D0D12] border-[#2E2E38] text-zinc-200 hover:border-[#F97316] hover:text-white'
+                          }`}
+                        >
+                          {formatted}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <input
                   id="np-value"
                   type="number"
@@ -295,138 +540,197 @@ export function NewProspectModal({
                   step="100"
                   value={estimatedValue}
                   onChange={(e) => setEstimatedValue(e.target.value)}
-                  placeholder="Ex: 3500"
-                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm font-mono tabular-nums text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none"
+                  placeholder="Ex: 1999"
+                  className={`${inputClass} font-mono tabular-nums`}
                 />
               </div>
 
               <div>
-                <label htmlFor="np-followup" className="block text-xs font-medium text-zinc-200 mb-1">
-                  Próximo Follow-up
-                </label>
-                <input
-                  id="np-followup"
-                  type="date"
-                  value={nextFollowUp}
-                  onChange={(e) => setNextFollowUp(e.target.value)}
-                  className={inputClass}
-                />
+                <div className="flex items-center justify-between gap-1.5 mb-1">
+                  <label htmlFor="np-followup" className="text-xs font-semibold text-white truncate">
+                    Próximo Retorno
+                  </label>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setQuickReturnOffset(0)}
+                      className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition-colors ${
+                        nextReturnDate === todayIso
+                          ? 'bg-sky-600 border-sky-400 text-white'
+                          : 'bg-[#0D0D12] border-[#2E2E38] text-zinc-200 hover:border-sky-400 hover:text-white'
+                      }`}
+                    >
+                      Hoje
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickReturnOffset(1)}
+                      className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition-colors ${
+                        nextReturnDate === tomorrowIso
+                          ? 'bg-sky-600 border-sky-400 text-white'
+                          : 'bg-[#0D0D12] border-[#2E2E38] text-zinc-200 hover:border-sky-400 hover:text-white'
+                      }`}
+                    >
+                      Amanhã
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="np-followup"
+                    type="date"
+                    value={nextReturnDate}
+                    onChange={(e) => setNextReturnDate(e.target.value)}
+                    className={`${inputClass} flex-1 min-w-0 font-mono tabular-nums [color-scheme:dark]`}
+                  />
+                  <input
+                    id="np-followup-time"
+                    aria-label="Horário do próximo retorno"
+                    type="time"
+                    value={nextReturnTime}
+                    onChange={(e) => setNextReturnTime(e.target.value)}
+                    className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2 py-1.5 text-xs font-mono tabular-nums text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none w-28 shrink-0"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  <span className="text-[10px] font-semibold text-zinc-300">
+                    Atribuir retorno para:
+                  </span>
+                  {Array.from(new Set([...teamMembers, followUpOwner].filter(Boolean))).map((member) => {
+                    const active = followUpOwner === member;
+                    return (
+                      <button
+                        key={member}
+                        type="button"
+                        data-testid={`np-followup-owner-${member}`}
+                        aria-pressed={active}
+                        onClick={() => setFollowUpOwner(member)}
+                        className={`px-2 py-0.5 rounded border text-[10px] font-semibold cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#F97316] border-[#F97316] text-white'
+                            : 'bg-[#0D0D12] border-[#2E2E38] text-zinc-200 hover:border-zinc-500 hover:text-white'
+                        }`}
+                      >
+                        {member}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* Digital Presence URLs right before Observações */}
-            <div className="pt-3 border-t border-zinc-800 flex flex-col gap-3">
-              <span className="text-xs font-semibold text-zinc-200">
-                Links e Presença Digital
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Row 5: Compact Digital Presence (3-col row + Facebook/Other below + Auto-detection) */}
+            <div className="pt-2.5 border-t border-[#2E2E38] flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-white whitespace-nowrap">
+                  Presença Digital <span className="text-[11px] font-normal text-zinc-300">(auto-detecta links)</span>
+                </span>
+                {autoMoveHint && (
+                  <span
+                    data-testid="np-url-autodetect-hint"
+                    className="text-[11px] font-semibold text-emerald-400 whitespace-nowrap"
+                  >
+                    ✓ {autoMoveHint}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label htmlFor="np-url-site" className="block text-xs font-medium text-zinc-300 mb-1">
-                    URL do Site
+                  <label htmlFor="np-url-site" className={labelClass}>
+                    Site
                   </label>
                   <input
                     id="np-url-site"
                     type="text"
                     value={websiteUrl}
-                    onChange={(e) => setWebsiteUrl(e.target.value)}
+                    onChange={(e) => handleSmartUrlChange('websiteUrl', e.target.value)}
                     placeholder="https://empresa.com.br"
                     className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="np-url-gmn" className="block text-xs font-medium text-zinc-300 mb-1">
-                    URL do Google Meu Negócio
+                  <label htmlFor="np-url-gmn" className={labelClass}>
+                    Google Meu Negócio
                   </label>
                   <input
                     id="np-url-gmn"
                     type="text"
                     value={googleBusinessUrl}
-                    onChange={(e) => setGoogleBusinessUrl(e.target.value)}
-                    placeholder="https://maps.google.com/..."
+                    onChange={(e) => handleSmartUrlChange('googleBusinessUrl', e.target.value)}
+                    placeholder="https://maps.app.goo.gl/..."
                     className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="np-url-instagram" className="block text-xs font-medium text-zinc-300 mb-1">
-                    URL do Instagram
+                  <label htmlFor="np-url-instagram" className={labelClass}>
+                    Instagram
                   </label>
                   <input
                     id="np-url-instagram"
                     type="text"
                     value={instagramUrl}
-                    onChange={(e) => setInstagramUrl(e.target.value)}
-                    placeholder="https://instagram.com/perfil"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="np-url-facebook" className="block text-xs font-medium text-zinc-300 mb-1">
-                    URL do Facebook
-                  </label>
-                  <input
-                    id="np-url-facebook"
-                    type="text"
-                    value={facebookUrl}
-                    onChange={(e) => setFacebookUrl(e.target.value)}
-                    placeholder="https://facebook.com/pagina"
-                    className={inputClass}
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label htmlFor="np-url-other" className="block text-xs font-medium text-zinc-300 mb-1">
-                    Outras mídias
-                  </label>
-                  <input
-                    id="np-url-other"
-                    type="text"
-                    value={otherSocialUrl}
-                    onChange={(e) => setOtherSocialUrl(e.target.value)}
-                    placeholder="LinkedIn, TikTok, YouTube, Linktree..."
+                    onChange={(e) => handleSmartUrlChange('instagramUrl', e.target.value)}
+                    placeholder="https://instagram.com/..."
                     className={inputClass}
                   />
                 </div>
               </div>
+
+              <div>
+                <label htmlFor="np-url-social" className={labelClass}>
+                  Facebook / Outras mídias
+                </label>
+                <input
+                  id="np-url-social"
+                  type="text"
+                  value={socialOrOtherUrl}
+                  onChange={(e) => handleSmartUrlChange('otherSocialUrl', e.target.value)}
+                  placeholder="https://facebook.com/pagina, Linktree, TikTok, LinkedIn..."
+                  className={inputClass}
+                />
+              </div>
             </div>
 
-            {/* Observações */}
+            {/* Row 6: Compact Observations */}
             <div>
-              <label htmlFor="np-notes" className="block text-xs font-medium text-zinc-200 mb-1">
-                Observações
+              <label htmlFor="np-notes" className={labelClass}>
+                Observações / Briefing Inicial
               </label>
               <textarea
                 id="np-notes"
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Pontos de melhoria no site, melhor horário para ligar..."
-                className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none resize-none"
+                placeholder="Pontos de melhoria no site, perfil do decisor, melhor horário para contato..."
+                className={`${inputClass} min-h-[52px] resize-none leading-relaxed`}
               />
             </div>
           </div>
 
-          {/* Pinned Actions */}
-          <div className="shrink-0 px-5 py-3.5 border-t border-zinc-800 bg-[#111114] flex flex-wrap items-center justify-end gap-2">
+          {/* Pinned High-Contrast Footer */}
+          <div className="shrink-0 px-5 py-3 border-t border-[#2E2E38] bg-[#0D0D12] flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-md border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-[#2E2E38] bg-[#15151B] text-xs font-semibold text-white hover:border-zinc-500 transition-colors cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="button"
+              data-testid="np-save-and-next-btn"
               onClick={() => handleSave(true)}
-              className="px-3.5 py-2 rounded-md border border-orange-500/40 bg-orange-500/15 text-xs font-medium text-orange-300 hover:bg-orange-500/25 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg border border-[#F97316]/60 bg-orange-500/15 text-xs font-semibold text-orange-300 hover:bg-orange-500/25 hover:text-white transition-colors cursor-pointer"
             >
               Salvar e cadastrar próximo
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#F97316] hover:bg-[#EA580C] text-xs font-semibold text-white transition-colors cursor-pointer"
+              data-testid="np-save-btn"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-xs font-bold text-white shadow-md transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Salvar Prospect</span>

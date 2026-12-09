@@ -12,11 +12,15 @@ import { KanbanCard } from './KanbanCard';
 interface KanbanBoardProps {
   leads: Lead[];
   teamMembers: [string, string];
+  quoteLeadIds?: ReadonlySet<string>;
   overdueOnly?: boolean;
+  callReturnDueOnly?: boolean;
   prototypeQueueOnly?: boolean;
   onClearQuickFilters?: () => void;
   onSelectLead: (lead: Lead) => void;
   onIncrementCall: (leadId: string) => void;
+  onQuickNoAnswerPlus2d: (leadId: string) => void;
+  onCopyPhone?: (phone: string, companyName: string) => void;
   onMoveStatus: (leadId: string, nextStatus: LeadStatus) => void;
   onOpenNewProspect: (initialStatus?: LeadStatus) => void;
 }
@@ -26,7 +30,6 @@ const STAGE_COLUMN_STYLES: Record<
   {
     dotClass: string;
     topBorderClass: string;
-    headerBgClass: string;
     collapsedLabel?: string;
     collapsedTextClass?: string;
   }
@@ -34,34 +37,28 @@ const STAGE_COLUMN_STYLES: Record<
   'Para Prospectar': {
     dotClass: 'bg-zinc-400',
     topBorderClass: 'border-t-zinc-500',
-    headerBgClass: 'bg-zinc-900/90',
   },
   'Interesse / Conversa': {
     dotClass: 'bg-orange-400',
     topBorderClass: 'border-t-orange-500',
-    headerBgClass: 'bg-orange-500/5',
   },
   'Agendados': {
     dotClass: 'bg-sky-400',
     topBorderClass: 'border-t-sky-500',
-    headerBgClass: 'bg-sky-500/5',
   },
-  'Reunião / Proposta': {
+  'Proposta Enviada': {
     dotClass: 'bg-amber-400',
     topBorderClass: 'border-t-amber-500',
-    headerBgClass: 'bg-amber-500/5',
   },
   'Fechado (Ganho)': {
     dotClass: 'bg-emerald-400',
     topBorderClass: 'border-t-emerald-500',
-    headerBgClass: 'bg-emerald-500/5',
     collapsedLabel: 'FECHADO',
     collapsedTextClass: 'text-emerald-400',
   },
   'Perdido': {
     dotClass: 'bg-red-400',
     topBorderClass: 'border-t-red-500/70',
-    headerBgClass: 'bg-red-500/5',
     collapsedLabel: 'PERDIDO',
     collapsedTextClass: 'text-red-400',
   },
@@ -94,11 +91,15 @@ function loadInitialCollapsedColumns(): Record<string, boolean> {
 export function KanbanBoard({
   leads,
   teamMembers,
+  quoteLeadIds,
   overdueOnly = false,
+  callReturnDueOnly = false,
   prototypeQueueOnly = false,
   onClearQuickFilters,
   onSelectLead,
   onIncrementCall,
+  onQuickNoAnswerPlus2d,
+  onCopyPhone,
   onMoveStatus,
   onOpenNewProspect,
 }: KanbanBoardProps) {
@@ -108,7 +109,7 @@ export function KanbanBoard({
   const [ownerFilter, setOwnerFilter] = useState<string>('all');
   const [nicheFilter, setNicheFilter] = useState<string>('all');
   const [followUpFilter, setFollowUpFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<string>('recent');
+  const [sortBy, setSortBy] = useState<string>('priority');
   const [collapsedColumns, setCollapsedColumns] = useState<Record<string, boolean>>(
     loadInitialCollapsedColumns
   );
@@ -152,13 +153,25 @@ export function KanbanBoard({
       niche: nicheFilter,
       followUpFilter,
       onlyOverdue: overdueOnly,
+      onlyCallReturnDue: callReturnDueOnly,
       sortBy,
     });
     return prototypeQueueOnly ? base.filter(isLeadPendingPrototypeForMeeting) : base;
-  }, [leads, search, ownerFilter, nicheFilter, followUpFilter, overdueOnly, sortBy, prototypeQueueOnly]);
+  }, [
+    leads,
+    search,
+    ownerFilter,
+    nicheFilter,
+    followUpFilter,
+    overdueOnly,
+    callReturnDueOnly,
+    sortBy,
+    prototypeQueueOnly,
+  ]);
 
   const hasActiveFilters =
     overdueOnly ||
+    callReturnDueOnly ||
     prototypeQueueOnly ||
     search.trim() !== '' ||
     ownerFilter !== 'all' ||
@@ -170,7 +183,7 @@ export function KanbanBoard({
     setOwnerFilter('all');
     setNicheFilter('all');
     setFollowUpFilter('all');
-    setSortBy('recent');
+    setSortBy('priority');
     onClearQuickFilters?.();
   };
 
@@ -199,11 +212,11 @@ export function KanbanBoard({
   };
 
   return (
-    <section aria-label="Quadro Kanban de Prospecção" className="flex flex-col gap-3">
-      {/* Faixa 2 — Barra Inline Compacta: Funil (N) + Busca + Dropdowns */}
-      <div className="rounded-xl border border-zinc-800/90 bg-[#101014] px-3 py-2 flex flex-wrap lg:flex-nowrap items-center gap-2">
-        <div className="flex items-center gap-2 shrink-0 pr-1">
-          <h1 className="font-display text-sm sm:text-base font-semibold tracking-tight text-white whitespace-nowrap">
+    <section aria-label="Quadro Kanban de Prospecção" className="flex flex-col gap-2.5">
+      {/* Faixa 2 — Barra Compacta: Funil (N) + Busca + Pílulas de Carteira + Dropdowns */}
+      <div className="rounded-xl border border-zinc-800/90 bg-[#101014] px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 pr-0.5">
+          <h1 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-white whitespace-nowrap">
             Funil{' '}
             <span className="font-mono tabular-nums font-normal text-zinc-400">
               ({hasActiveFilters ? `${visibleLeads.length}/${leads.length}` : leads.length})
@@ -211,9 +224,50 @@ export function KanbanBoard({
           </h1>
         </div>
 
-        <div className="hidden lg:block h-5 w-px bg-zinc-800 shrink-0" aria-hidden="true" />
+        <div className="hidden xl:block h-4 w-px bg-zinc-800 shrink-0" aria-hidden="true" />
 
-        <div className="relative flex-1 min-w-[200px]">
+        {/* Pílulas rápidas de 1 clique por sócio (Filtro de Carteira) */}
+        <div
+          role="group"
+          aria-label="Filtrar carteira por sócio"
+          data-testid="owner-filter-pills"
+          className="flex items-center gap-1 shrink-0 flex-wrap"
+        >
+          <button
+            type="button"
+            onClick={() => setOwnerFilter('all')}
+            aria-pressed={ownerFilter === 'all'}
+            className={`px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              ownerFilter === 'all'
+                ? 'border-[#F97316] bg-[#F97316]/20 text-white font-semibold'
+                : 'border-zinc-800 bg-[#070709] text-zinc-300 hover:border-zinc-600 hover:text-white'
+            }`}
+          >
+            Todos <span className="font-mono tabular-nums">({leads.length})</span>
+          </button>
+
+          {availableOwners.map((member) => {
+            const count = leads.filter((l) => l.owner === member).length;
+            const active = ownerFilter === member;
+            return (
+              <button
+                key={member}
+                type="button"
+                onClick={() => setOwnerFilter(active ? 'all' : member)}
+                aria-pressed={active}
+                className={`px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'border-[#F97316] bg-[#F97316]/20 text-white font-semibold'
+                    : 'border-zinc-800 bg-[#070709] text-zinc-300 hover:border-zinc-600 hover:text-white'
+                }`}
+              >
+                {member} <span className="font-mono tabular-nums">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative flex-1 min-w-[180px]">
           <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
@@ -221,33 +275,16 @@ export function KanbanBoard({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar empresa, decisor, telefone..."
             aria-label="Buscar leads no funil"
-            className="w-full rounded-md border border-zinc-800 bg-[#070709] pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+            className="w-full rounded-md border border-zinc-800 bg-[#070709] pl-8 pr-3 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
           />
         </div>
 
-        <div className="w-full lg:w-auto grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-          <select
-            aria-label="Filtrar por sócio responsável"
-            value={ownerFilter}
-            onChange={(e) => setOwnerFilter(e.target.value)}
-            className="w-full sm:w-auto rounded-md border border-zinc-800 bg-[#070709] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-          >
-            <option value="all">Sócios ({leads.length})</option>
-            {availableOwners.map((member) => {
-              const count = leads.filter((l) => l.owner === member).length;
-              return (
-                <option key={member} value={member}>
-                  {member} ({count})
-                </option>
-              );
-            })}
-          </select>
-
+        <div className="w-full xl:w-auto grid grid-cols-3 sm:flex sm:flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
           <select
             aria-label="Filtrar por nicho"
             value={nicheFilter}
             onChange={(e) => setNicheFilter(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
           >
             <option value="all">Nichos</option>
             {availableNiches.map((niche) => (
@@ -261,7 +298,7 @@ export function KanbanBoard({
             aria-label="Filtrar por follow-up"
             value={followUpFilter}
             onChange={(e) => setFollowUpFilter(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
           >
             <option value="all">Follow-ups</option>
             <option value="overdue">Vencidos</option>
@@ -273,8 +310,9 @@ export function KanbanBoard({
             aria-label="Ordenar leads"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
           >
+            <option value="priority">Prioridade</option>
             <option value="recent">Recentes</option>
             <option value="valueDesc">Maior R$</option>
             <option value="nameAsc">Nome A-Z</option>
@@ -286,17 +324,17 @@ export function KanbanBoard({
               onClick={clearFilters}
               aria-label="Limpar filtros"
               title="Limpar todos os filtros"
-              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-md border border-zinc-800 bg-[#1A1A22] hover:border-zinc-600 px-2 py-1.5 text-xs font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="col-span-3 sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-md border border-zinc-800 bg-[#1A1A22] hover:border-zinc-600 px-2 py-1 text-xs font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
-              <span className="xl:inline">Limpar</span>
+              <span>Limpar</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Kanban Horizontal Scroll with Distinct Stage Identities & Legible Collapsed Rails */}
-      <div className="flex items-stretch gap-3 overflow-x-auto kanban-scroll pb-4">
+      {/* Kanban Horizontal Scroll with Sticky Column Headers */}
+      <div className="flex items-stretch gap-3 overflow-x-auto kanban-scroll pb-3">
         {LEAD_STATUSES.map((status) => {
           const columnLeads = visibleLeads.filter((l) => l.status === status);
           const columnTotalValue = columnLeads.reduce(
@@ -350,15 +388,16 @@ export function KanbanBoard({
               onDragOver={(e) => handleDragOver(e, status)}
               onDragLeave={() => setDragOverColumn((prev) => (prev === status ? null : prev))}
               onDrop={(e) => handleDrop(e, status)}
-              className={`w-[310px] min-w-[310px] shrink-0 rounded-xl border border-t-2 ${stageStyle.topBorderClass} overflow-hidden flex flex-col transition-colors duration-150 ${
+              className={`w-[310px] min-w-[310px] shrink-0 md:max-h-[calc(100vh-180px)] md:overflow-y-auto kanban-scroll rounded-xl border border-t-2 ${stageStyle.topBorderClass} flex flex-col transition-colors duration-150 ${
                 isDropTarget
                   ? 'bg-orange-950/20 border-[#F97316]/60'
                   : 'bg-[#101014] border-zinc-800/80'
               }`}
             >
-              {/* Stage-Colored Header Strip */}
+              {/* Sticky Stage Header */}
               <div
-                className={`px-3 py-2.5 border-b border-zinc-800/70 flex items-center justify-between gap-2 ${stageStyle.headerBgClass}`}
+                data-testid={`kanban-col-header-${status}`}
+                className="sticky top-0 z-20 bg-[#070709] px-3 py-2 border-b border-zinc-800/80 flex items-center justify-between gap-2 shrink-0"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -367,18 +406,18 @@ export function KanbanBoard({
                   />
                   <h2
                     title={status}
-                    className="font-display text-[13px] font-semibold tracking-tight text-zinc-100 truncate"
+                    className="font-display text-[13px] font-bold tracking-tight text-white truncate"
                   >
                     {status}
                   </h2>
-                  <span className="font-mono tabular-nums text-xs text-zinc-400 shrink-0">
+                  <span className="font-mono tabular-nums text-xs text-zinc-300 shrink-0">
                     {columnLeads.length}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   {columnTotalValue > 0 && (
-                    <span className="font-mono tabular-nums text-xs text-zinc-400 whitespace-nowrap">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-zinc-200 whitespace-nowrap">
                       {formatCurrencyBRL(columnTotalValue)}
                     </span>
                   )}
@@ -387,7 +426,7 @@ export function KanbanBoard({
                     onClick={() => onOpenNewProspect(status)}
                     aria-label={`Adicionar prospect em ${status}`}
                     title={`Adicionar prospect em ${status}`}
-                    className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+                    className="p-1 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -397,7 +436,7 @@ export function KanbanBoard({
                       onClick={() => toggleColumnCollapsed(status)}
                       aria-label={`Recolher coluna ${status}`}
                       title={`Recolher ${status}`}
-                      className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+                      className="p-1 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer"
                     >
                       <ChevronsRight className="h-3.5 w-3.5" />
                     </button>
@@ -409,15 +448,18 @@ export function KanbanBoard({
               <div className="p-2.5 flex flex-col gap-2 min-h-[160px]">
                 {columnLeads.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-zinc-800/80 bg-[#070709]/40 px-3 py-8 text-center">
-                    <p className="text-xs text-zinc-500">Nenhum lead nesta etapa</p>
+                    <p className="text-xs text-zinc-400">Nenhum lead nesta etapa</p>
                   </div>
                 ) : (
                   columnLeads.map((lead) => (
                     <KanbanCard
                       key={lead.id}
                       lead={lead}
+                      hasSavedQuote={quoteLeadIds?.has(lead.id)}
                       onSelect={onSelectLead}
                       onIncrementCall={onIncrementCall}
+                      onQuickNoAnswerPlus2d={onQuickNoAnswerPlus2d}
+                      onCopyPhone={onCopyPhone}
                       onDragStart={handleDragStart}
                     />
                   ))

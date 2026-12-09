@@ -35,6 +35,7 @@ const HEADERS = [
   'nextCallDate',
   'nextCallTime',
   'nextCallNote',
+  'followUpOwner',
   'proposalScopes',
   'proposalScopeNotes',
   'proposalMonthlyFee',

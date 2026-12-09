@@ -14,6 +14,7 @@ export interface SheetsFetchResult {
   hasServiceLogsColumn: boolean;
   hasMeetingColumns: boolean;
   hasNextCallColumns: boolean;
+  hasFollowUpOwnerColumn: boolean;
   hasProposalColumns: boolean;
   hasCustomLinksColumn: boolean;
   unparsedServiceLogIds: string[];
@@ -271,6 +272,7 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
     nextCallDate: lead.nextCallDate || '',
     nextCallTime: lead.nextCallTime || '',
     nextCallNote: lead.nextCallNote || '',
+    followUpOwner: lead.followUpOwner || '',
     proposalScopes: JSON.stringify(Array.isArray(lead.proposalScopes) ? lead.proposalScopes : []),
     proposalScopeNotes: lead.proposalScopeNotes || '',
     proposalMonthlyFee: Math.max(0, Number(lead.proposalMonthlyFee) || 0),
@@ -316,6 +318,9 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
   const hasNextCallColumns = rawLeads.some((item) =>
     Object.prototype.hasOwnProperty.call(item, 'nextCallDate')
   );
+  const hasFollowUpOwnerColumn = rawLeads.some((item) =>
+    Object.prototype.hasOwnProperty.call(item, 'followUpOwner')
+  );
   const hasProposalColumns = rawLeads.some(
     (item) =>
       Object.prototype.hasOwnProperty.call(item, 'contractStatus') ||
@@ -345,6 +350,7 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
     hasServiceLogsColumn,
     hasMeetingColumns,
     hasNextCallColumns,
+    hasFollowUpOwnerColumn,
     hasProposalColumns,
     hasCustomLinksColumn,
     unparsedServiceLogIds,

@@ -47,7 +47,7 @@ export function createSeedLeads(): Lead[] {
       facebookUrl: '',
       otherSocialUrl: '',
       niche: 'Clínica',
-      status: 'Reunião / Proposta',
+      status: 'Proposta Enviada',
       callCount: 3,
       estimatedValue: 4800,
       nextFollowUp: offsetIsoDate(0),
@@ -61,6 +61,7 @@ export function createSeedLeads(): Lead[] {
         adaptedToNiche: true,
         testedMobile: false,
       },
+      contractStatus: 'awaiting_acceptance',
       notes: '10/11: Pediu proposta com agendamento online e página de implantes. Retornar hoje às 14h.',
       serviceLogs: [
         {
@@ -68,7 +69,7 @@ export function createSeedLeads(): Lead[] {
           timestamp: hoursAgoLogTimestamp(12),
           author: 'Cláudio',
           contactType: 'WhatsApp',
-          targetStatus: 'Reunião / Proposta',
+          targetStatus: 'Proposta Enviada',
           content: 'Confirmado horário da apresentação online às 14h.',
         },
       ],

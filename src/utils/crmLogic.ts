@@ -32,6 +32,29 @@ export const DIAGNOSTIC_TAGS = [
   'Anúncios Ruins',
 ] as const;
 
+export const NEW_PROSPECT_DIAGNOSTIC_TAGS = [
+  'Sem Site',
+  'Site Antigo / Wix',
+  'Sem GBP',
+  'GBP Incompleto',
+  'Poucas Avaliações',
+  'Sem WhatsApp',
+] as const;
+
+export const BASE_NEW_PROSPECT_NICHES = [
+  'Serviços / Manutenção',
+  'Clínica / Saúde',
+  'Construção / Reformas',
+  'Advocacia',
+  'Estética',
+  'Restaurante',
+  'Comércio',
+] as const;
+
+export const CUSTOM_NICHES_STORAGE_KEY = 'bora_crm_custom_niches_v1';
+
+export const NEW_PROSPECT_VALUE_SHORTCUTS = [1799, 1999, 2499] as const;
+
 export const MEETING_TIME_SHORTCUTS = [
   '09:00',
   '10:00',
@@ -158,7 +181,10 @@ export function buildMeetingReminderWhatsAppUrl(lead: Lead): string | null {
   return `${baseUrl}?text=${encodeURIComponent(message)}`;
 }
 
-export function parseDiagnosticValue(raw: string): {
+export function parseDiagnosticValue(
+  raw: string,
+  tagsList: readonly string[] = DIAGNOSTIC_TAGS
+): {
   selectedTags: string[];
   customText: string;
 } {
@@ -169,7 +195,7 @@ export function parseDiagnosticValue(raw: string): {
 
   const selectedTags: string[] = [];
   const customParts: string[] = [];
-  const tagByLower = new Map(DIAGNOSTIC_TAGS.map((tag) => [tag.toLowerCase(), tag]));
+  const tagByLower = new Map(tagsList.map((tag) => [tag.toLowerCase(), tag]));
 
   for (const token of tokens) {
     const matched = tagByLower.get(token.toLowerCase());
@@ -188,18 +214,119 @@ export function parseDiagnosticValue(raw: string): {
   };
 }
 
-export function composeDiagnosticValue(selectedTags: string[], customText: string): string {
-  const cleanTags = DIAGNOSTIC_TAGS.filter((tag) => selectedTags.includes(tag));
+export function composeDiagnosticValue(
+  selectedTags: string[],
+  customText: string,
+  tagsList: readonly string[] = DIAGNOSTIC_TAGS
+): string {
+  const cleanTags = tagsList.filter((tag) => selectedTags.includes(tag));
   const trimmedCustom = customText.trim();
   const parts = trimmedCustom ? [...cleanTags, trimmedCustom] : cleanTags;
   return parts.join(', ');
 }
 
-export function toggleDiagnosticTag(raw: string, tag: string): string {
-  const { selectedTags, customText } = parseDiagnosticValue(raw);
+export function toggleDiagnosticTag(
+  raw: string,
+  tag: string,
+  tagsList: readonly string[] = DIAGNOSTIC_TAGS
+): string {
+  const { selectedTags, customText } = parseDiagnosticValue(raw, tagsList);
   const exists = selectedTags.includes(tag);
   const nextTags = exists ? selectedTags.filter((t) => t !== tag) : [...selectedTags, tag];
-  return composeDiagnosticValue(nextTags, customText);
+  return composeDiagnosticValue(nextTags, customText, tagsList);
+}
+
+export function formatPhoneMaskBR(raw: string): string {
+  const digits = (raw || '').replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+export type DigitalUrlFieldTarget =
+  | 'websiteUrl'
+  | 'googleBusinessUrl'
+  | 'instagramUrl'
+  | 'facebookUrl';
+
+export function detectDigitalPresenceTarget(rawUrl: string): DigitalUrlFieldTarget | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed || !trimmed.includes('.')) return null;
+
+  if (/(^|\/\/|www\.)(instagram\.com|instagr\.am)(\/|$|\?)/i.test(trimmed)) {
+    return 'instagramUrl';
+  }
+  if (
+    /(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|google\.[^/]+\/maps|share\.google|g\.page|business\.google\.com)/i.test(
+      trimmed
+    )
+  ) {
+    return 'googleBusinessUrl';
+  }
+  if (/(^|\/\/|www\.|m\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)(\/|$|\?)/i.test(trimmed)) {
+    return 'facebookUrl';
+  }
+  return null;
+}
+
+export function buildNicheCatalog(
+  leadNiches: readonly string[],
+  customNiches: readonly string[] = []
+): string[] {
+  const seen = new Set<string>();
+  const catalog: string[] = [];
+
+  const pushUnique = (raw: string) => {
+    const clean = (raw || '').trim();
+    if (!clean) return;
+    const key = clean.toLocaleLowerCase('pt-BR');
+    if (seen.has(key)) return;
+    seen.add(key);
+    catalog.push(clean);
+  };
+
+  for (const base of BASE_NEW_PROSPECT_NICHES) pushUnique(base);
+  for (const existing of leadNiches) pushUnique(existing);
+  for (const custom of customNiches) pushUnique(custom);
+
+  return catalog;
+}
+
+export function loadCustomNichesFromStorage(): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(CUSTOM_NICHES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomNicheToStorage(niche: string): string[] {
+  const clean = niche.trim();
+  const current = loadCustomNichesFromStorage();
+  if (!clean) return current;
+  const exists = current.some(
+    (item) => item.toLocaleLowerCase('pt-BR') === clean.toLocaleLowerCase('pt-BR')
+  );
+  const next = exists ? current : [...current, clean];
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CUSTOM_NICHES_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return next;
 }
 
 export type AgendaBucket = 'overdue' | 'today' | 'tomorrow' | 'week' | 'later';
@@ -226,11 +353,48 @@ export function isScheduledMeetingLead(lead: Lead): boolean {
   const hasDate = Boolean(lead.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(lead.nextFollowUp));
   if (!hasDate) return false;
   return (
-    lead.status === 'Reunião / Proposta' ||
+    lead.status === 'Proposta Enviada' ||
     lead.status === 'Agendados' ||
     Boolean(lead.meetingTime?.trim()) ||
     Boolean(lead.meetingUrl?.trim())
   );
+}
+
+export function isLeadCallReturnDue(
+  lead: Lead,
+  referenceDate: Date = new Date()
+): boolean {
+  if (lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+    return false;
+  }
+  if (!lead.nextCallDate || !/^\d{4}-\d{2}-\d{2}/.test(lead.nextCallDate)) {
+    return false;
+  }
+  const todayStr = getTodayIsoDate(referenceDate);
+  const dateStr = lead.nextCallDate.slice(0, 10);
+  if (dateStr < todayStr) return true;
+  if (dateStr > todayStr) return false;
+  const timeStr = (lead.nextCallTime || '').trim();
+  if (/^\d{2}:\d{2}$/.test(timeStr)) {
+    const nowHHmm = `${String(referenceDate.getHours()).padStart(2, '0')}:${String(
+      referenceDate.getMinutes()
+    ).padStart(2, '0')}`;
+    return timeStr <= nowHHmm || dateStr === todayStr;
+  }
+  return true;
+}
+
+export function getCallReturnDueCount(
+  leads: Lead[],
+  referenceDate: Date = new Date()
+): number {
+  let count = 0;
+  for (const lead of leads) {
+    if (isLeadCallReturnDue(lead, referenceDate)) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 export function isLeadPendingPrototypeForMeeting(lead: Lead): boolean {
@@ -418,10 +582,18 @@ export interface UnifiedAgendaItem {
   entryType: AgendaEntryType;
   sourceField: 'nextFollowUp' | 'nextCallDate';
   lead: Lead;
+  assignedPartner: string;
   bucket: AgendaBucket;
   dateStr: string;
   timeStr: string;
   note: string;
+}
+
+export function getEffectiveFollowUpOwner(
+  lead: Pick<Lead, 'followUpOwner' | 'owner'>,
+  fallbackOwner: string = 'Cláudio'
+): string {
+  return (lead.followUpOwner || '').trim() || (lead.owner || '').trim() || fallbackOwner;
 }
 
 export interface UnifiedAgendaCounts {
@@ -472,6 +644,7 @@ export function getUnifiedAgendaItems(
       continue;
     }
 
+    const assignedPartner = getEffectiveFollowUpOwner(lead);
     const isMeeting = isScheduledMeetingLead(lead);
     if (isMeeting) {
       const dateStr = lead.nextFollowUp.slice(0, 10);
@@ -480,6 +653,7 @@ export function getUnifiedAgendaItems(
         entryType: 'meeting',
         sourceField: 'nextFollowUp',
         lead,
+        assignedPartner,
         bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
         dateStr,
         timeStr: (lead.meetingTime || '').trim(),
@@ -501,6 +675,7 @@ export function getUnifiedAgendaItems(
         entryType: 'call_return',
         sourceField: 'nextCallDate',
         lead,
+        assignedPartner,
         bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
         dateStr,
         timeStr: (lead.nextCallTime || '').trim(),
@@ -513,6 +688,7 @@ export function getUnifiedAgendaItems(
         entryType: 'call_return',
         sourceField: 'nextFollowUp',
         lead,
+        assignedPartner,
         bucket: classifyAgendaBucket(dateStr, todayStr, tomorrowStr, weekEndStr),
         dateStr,
         timeStr: (lead.nextCallTime || '').trim(),
@@ -612,6 +788,7 @@ export function filterUnifiedAgendaItems(
         item.lead.niche,
         item.lead.websiteOrSocial,
         item.lead.owner,
+        item.assignedPartner,
         item.lead.phone,
         item.note,
       ]
@@ -880,6 +1057,97 @@ export interface LeadFilterOptions {
   followUpFilter: string;
   sortBy: string;
   onlyOverdue: boolean;
+  onlyCallReturnDue: boolean;
+}
+
+function getLeadPriorityKey(
+  lead: Lead,
+  todayStr: string,
+  nowHHmm: string
+): { tier: number; subRank: number; sortDate: string; updatedMs: number } {
+  const isFinal = lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido';
+  const callDate =
+    lead.nextCallDate && /^\d{4}-\d{2}-\d{2}/.test(lead.nextCallDate)
+      ? lead.nextCallDate.slice(0, 10)
+      : '';
+  const followDate =
+    lead.nextFollowUp && /^\d{4}-\d{2}-\d{2}/.test(lead.nextFollowUp)
+      ? lead.nextFollowUp.slice(0, 10)
+      : '';
+
+  const callTime = /^\d{2}:\d{2}$/.test((lead.nextCallTime || '').trim())
+    ? lead.nextCallTime!.trim()
+    : '23:59';
+  const meetTime = /^\d{2}:\d{2}$/.test((lead.meetingTime || '').trim())
+    ? lead.meetingTime!.trim()
+    : '23:59';
+
+  const isCallOverdue =
+    !isFinal &&
+    Boolean(callDate) &&
+    (callDate < todayStr || (callDate === todayStr && callTime !== '23:59' && callTime < nowHHmm));
+  const isCallToday = !isFinal && Boolean(callDate) && callDate === todayStr && !isCallOverdue;
+
+  const isFollowOverdue = !isFinal && Boolean(followDate) && followDate < todayStr;
+  const isFollowToday = !isFinal && Boolean(followDate) && followDate === todayStr;
+
+  const updatedMs = new Date(lead.updatedAt || lead.createdAt || 0).getTime() || 0;
+
+  if (isCallOverdue || isFollowOverdue) {
+    const earliest = [
+      isCallOverdue ? `${callDate} ${callTime}` : '9999-99-99 99:99',
+      isFollowOverdue ? `${followDate} ${meetTime}` : '9999-99-99 99:99',
+    ].sort()[0];
+    return { tier: 0, subRank: 0, sortDate: earliest, updatedMs };
+  }
+
+  if (isCallToday || isFollowToday) {
+    const earliest = [
+      isCallToday ? `${callDate} ${callTime}` : '9999-99-99 99:99',
+      isFollowToday ? `${followDate} ${meetTime}` : '9999-99-99 99:99',
+    ].sort()[0];
+    return { tier: 0, subRank: 1, sortDate: earliest, updatedMs };
+  }
+
+  const hasZeroContacts =
+    (Number(lead.callCount) || 0) === 0 &&
+    (!Array.isArray(lead.serviceLogs) || lead.serviceLogs.length === 0);
+
+  if (!isFinal && hasZeroContacts) {
+    return { tier: 1, subRank: 0, sortDate: '', updatedMs };
+  }
+
+  const futureDates: string[] = [];
+  if (!isFinal && callDate > todayStr) futureDates.push(`${callDate} ${callTime}`);
+  if (!isFinal && followDate > todayStr) futureDates.push(`${followDate} ${meetTime}`);
+  futureDates.sort();
+
+  if (futureDates.length > 0) {
+    return { tier: 2, subRank: 0, sortDate: futureDates[0], updatedMs };
+  }
+
+  return { tier: 2, subRank: 1, sortDate: '', updatedMs };
+}
+
+export function sortLeadsByPriority(
+  leads: Lead[],
+  referenceDate: Date = new Date()
+): Lead[] {
+  const todayStr = getTodayIsoDate(referenceDate);
+  const nowHHmm = `${String(referenceDate.getHours()).padStart(2, '0')}:${String(
+    referenceDate.getMinutes()
+  ).padStart(2, '0')}`;
+
+  return [...leads].sort((a, b) => {
+    const ka = getLeadPriorityKey(a, todayStr, nowHHmm);
+    const kb = getLeadPriorityKey(b, todayStr, nowHHmm);
+    if (ka.tier !== kb.tier) return ka.tier - kb.tier;
+    if (ka.subRank !== kb.subRank) return ka.subRank - kb.subRank;
+    if (ka.sortDate && kb.sortDate && ka.sortDate !== kb.sortDate) {
+      return ka.sortDate.localeCompare(kb.sortDate);
+    }
+    return kb.updatedMs - ka.updatedMs;
+  });
 }
 
 export function filterLeads(
@@ -893,6 +1161,7 @@ export function filterLeads(
   const niche = filters.niche ?? 'all';
   const followUpFilter = filters.followUpFilter ?? 'all';
   const onlyOverdue = Boolean(filters.onlyOverdue);
+  const onlyCallReturnDue = Boolean(filters.onlyCallReturnDue);
   const sortBy = filters.sortBy ?? 'recent';
 
   const filtered = leads.filter((lead) => {
@@ -907,6 +1176,9 @@ export function filterLeads(
     }
     const urgency = getFollowUpUrgency(lead.nextFollowUp, lead.status, referenceDate);
     if (onlyOverdue && urgency !== 'overdue') {
+      return false;
+    }
+    if (onlyCallReturnDue && !isLeadCallReturnDue(lead, referenceDate)) {
       return false;
     }
     if (followUpFilter === 'overdue' && urgency !== 'overdue') return false;
@@ -939,6 +1211,10 @@ export function filterLeads(
     return true;
   });
 
+  if (sortBy === 'priority') {
+    return sortLeadsByPriority(filtered, referenceDate);
+  }
+
   return filtered.sort((a, b) => {
     if (sortBy === 'valueDesc') {
       return (Number(b.estimatedValue) || 0) - (Number(a.estimatedValue) || 0);
@@ -969,7 +1245,7 @@ const SHORT_STATUS_LABELS: Record<LeadStatus, string> = {
   'Para Prospectar': 'Prospectar',
   'Interesse / Conversa': 'Conversa',
   'Agendados': 'Agendados',
-  'Reunião / Proposta': 'Proposta',
+  'Proposta Enviada': 'Proposta',
   'Fechado (Ganho)': 'Ganho',
   'Perdido': 'Perdido',
 };
@@ -982,7 +1258,7 @@ export function computeDashboardMetrics(
   const totalLeads = leads.length;
   const totalCalls = leads.reduce((sum, l) => sum + (Number(l.callCount) || 0), 0);
 
-  const negotiatingLeads = leads.filter((l) => l.status === 'Reunião / Proposta');
+  const negotiatingLeads = leads.filter((l) => l.status === 'Proposta Enviada');
   const negotiatingCount = negotiatingLeads.length;
   const negotiatingValue = negotiatingLeads.reduce((sum, l) => sum + (Number(l.estimatedValue) || 0), 0);
 
@@ -1123,6 +1399,9 @@ export function normalizeLeadStatus(rawStatus: unknown): LeadStatus {
   if (statusStr === 'Contato Feito') {
     return 'Agendados';
   }
+  if (statusStr === 'Reunião / Proposta') {
+    return 'Proposta Enviada';
+  }
   return (LEAD_STATUSES as readonly string[]).includes(statusStr)
     ? (statusStr as LeadStatus)
     : 'Para Prospectar';
@@ -1140,7 +1419,12 @@ function normalizeServiceLogItem(rawItem: unknown, fallbackOwner: string): Servi
     : undefined;
 
   const rawTargetStatus = typeof item.targetStatus === 'string' ? item.targetStatus.trim() : '';
-  const mappedTargetStatus = rawTargetStatus === 'Contato Feito' ? 'Agendados' : rawTargetStatus;
+  const mappedTargetStatus =
+    rawTargetStatus === 'Contato Feito'
+      ? 'Agendados'
+      : rawTargetStatus === 'Reunião / Proposta'
+        ? 'Proposta Enviada'
+        : rawTargetStatus;
   const targetStatus = (LEAD_STATUSES as readonly string[]).includes(mappedTargetStatus)
     ? (mappedTargetStatus as LeadStatus)
     : undefined;
@@ -1219,7 +1503,10 @@ export function normalizePrototypeChecklist(raw: unknown): PrototypeChecklist {
   };
 }
 
+export type CallReturnUrgency = 'overdue' | 'today' | 'future';
+
 export interface CallReturnBadgeInfo {
+  urgency: CallReturnUrgency;
   isOverdue: boolean;
   label: string;
 }
@@ -1228,21 +1515,88 @@ export function getCallReturnBadge(
   lead: Lead,
   referenceDate: Date = new Date()
 ): CallReturnBadgeInfo | null {
-  if (!lead.nextCallDate || isScheduledMeetingLead(lead) || lead.status === 'Fechado (Ganho)' || lead.status === 'Perdido') {
+  if (
+    !lead.nextCallDate ||
+    !/^\d{4}-\d{2}-\d{2}/.test(lead.nextCallDate) ||
+    isScheduledMeetingLead(lead) ||
+    lead.status === 'Fechado (Ganho)' ||
+    lead.status === 'Perdido'
+  ) {
     return null;
   }
+
   const todayStr = getTodayIsoDate(referenceDate);
   const dateStr = lead.nextCallDate.slice(0, 10);
   const shortDate = formatDateBR(lead.nextCallDate).slice(0, 5);
-  const isOverdue = dateStr < todayStr;
-  const timePart = lead.nextCallTime?.trim() ? ` ${lead.nextCallTime.trim()}` : '';
+  const rawTime = lead.nextCallTime?.trim() || '';
+  const timePart = rawTime ? ` ${rawTime}` : '';
   const notePart = lead.nextCallNote?.trim() ? ` • ${lead.nextCallNote.trim()}` : '';
+
+  const nowHHmm = `${String(referenceDate.getHours()).padStart(2, '0')}:${String(
+    referenceDate.getMinutes()
+  ).padStart(2, '0')}`;
+  const isSameDayPastTime =
+    dateStr === todayStr && /^\d{2}:\d{2}$/.test(rawTime) && rawTime < nowHHmm;
+
+  if (dateStr < todayStr || isSameDayPastTime) {
+    return {
+      urgency: 'overdue',
+      isOverdue: true,
+      label: `⚠️ Retorno Atrasado: ${shortDate}${timePart}`,
+    };
+  }
+
+  if (dateStr === todayStr) {
+    return {
+      urgency: 'today',
+      isOverdue: false,
+      label: rawTime ? `🔥 Retorno Hoje: ${rawTime}` : `🔥 Retorno Hoje${notePart}`,
+    };
+  }
+
   return {
-    isOverdue,
-    label: isOverdue
-      ? `⚠️ Retorno atrasado: ${shortDate}${timePart}`
-      : `📞 Retorno: ${shortDate}${timePart}${notePart}`,
+    urgency: 'future',
+    isOverdue: false,
+    label: `📞 Retorno: ${shortDate}${timePart}${notePart}`,
   };
+}
+
+export interface CardProposalContractBadge {
+  kind: 'proposal' | 'contract_sent' | 'signed';
+  label: string;
+  badgeClass: string;
+}
+
+export function getCardProposalContractBadge(
+  lead: Pick<Lead, 'status' | 'contractStatus' | 'contractUrl'>,
+  hasSavedQuote: boolean = false
+): CardProposalContractBadge | null {
+  if (lead.contractStatus === 'signed') {
+    return {
+      kind: 'signed',
+      label: '✅ Contrato Assinado',
+      badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
+    };
+  }
+  if (lead.contractStatus === 'contract_generated' || Boolean(lead.contractUrl?.trim())) {
+    return {
+      kind: 'contract_sent',
+      label: '✍️ Contrato Enviado',
+      badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-200',
+    };
+  }
+  if (
+    lead.contractStatus === 'awaiting_acceptance' ||
+    lead.status === 'Proposta Enviada' ||
+    hasSavedQuote
+  ) {
+    return {
+      kind: 'proposal',
+      label: '📄 Proposta',
+      badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
+    };
+  }
+  return null;
 }
 
 export interface LastContactInfo {
@@ -1442,12 +1796,20 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
 
   const parsedServiceLogs = parseServiceLogsValue(raw.serviceLogs, fallbackOwner);
   const rawMeetingTime = String(raw.meetingTime ?? '').trim();
-  const normalizedMeetingTime = /^\d{2}:\d{2}/.test(rawMeetingTime)
-    ? rawMeetingTime.slice(0, 5)
+  const normalizedMeetingTime = /^\d{1,2}:\d{2}/.test(rawMeetingTime)
+    ? rawMeetingTime
+        .match(/^(\d{1,2}):(\d{2})/)!
+        .slice(1, 3)
+        .map((part, idx) => (idx === 0 ? part.padStart(2, '0') : part))
+        .join(':')
     : '';
   const rawNextCallTime = String(raw.nextCallTime ?? '').trim();
-  const normalizedNextCallTime = /^\d{2}:\d{2}/.test(rawNextCallTime)
-    ? rawNextCallTime.slice(0, 5)
+  const normalizedNextCallTime = /^\d{1,2}:\d{2}/.test(rawNextCallTime)
+    ? rawNextCallTime
+        .match(/^(\d{1,2}):(\d{2})/)!
+        .slice(1, 3)
+        .map((part, idx) => (idx === 0 ? part.padStart(2, '0') : part))
+        .join(':')
     : rawNextCallTime;
 
   return {
@@ -1481,6 +1843,7 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
     nextCallDate: raw.nextCallDate ? String(raw.nextCallDate).slice(0, 10) : '',
     nextCallTime: normalizedNextCallTime,
     nextCallNote: raw.nextCallNote ? String(raw.nextCallNote).trim() : '',
+    followUpOwner: raw.followUpOwner ? String(raw.followUpOwner).trim() : '',
     proposalScopes: normalizeProposalScopes(raw.proposalScopes),
     proposalScopeNotes: raw.proposalScopeNotes ? String(raw.proposalScopeNotes).trim() : '',
     proposalMonthlyFee: Math.max(0, Number(raw.proposalMonthlyFee) || 0),
@@ -1523,6 +1886,7 @@ export interface MergeRemoteLeadsOptions {
   unparsedServiceLogIds?: ReadonlySet<string>;
   hasMeetingColumns?: boolean;
   hasNextCallColumns?: boolean;
+  hasFollowUpOwnerColumn?: boolean;
   hasProposalColumns?: boolean;
   hasCustomLinksColumn?: boolean;
 }
@@ -1538,6 +1902,7 @@ export function mergeRemoteLeads(
     unparsedServiceLogIds,
     hasMeetingColumns = true,
     hasNextCallColumns = true,
+    hasFollowUpOwnerColumn = true,
     hasProposalColumns = true,
     hasCustomLinksColumn = true,
   } = options;
@@ -1576,6 +1941,12 @@ export function mergeRemoteLeads(
           nextCallDate: local.nextCallDate ?? remote.nextCallDate ?? '',
           nextCallTime: local.nextCallTime ?? remote.nextCallTime ?? '',
           nextCallNote: local.nextCallNote ?? remote.nextCallNote ?? '',
+        }
+      : {};
+
+    const preserveLocalFollowUpOwner = !hasFollowUpOwnerColumn
+      ? {
+          followUpOwner: local.followUpOwner ?? remote.followUpOwner ?? '',
         }
       : {};
 
@@ -1620,6 +1991,7 @@ export function mergeRemoteLeads(
         ...remote,
         ...preserveLocalMeetingFields,
         ...preserveLocalNextCallFields,
+        ...preserveLocalFollowUpOwner,
         ...preserveLocalProposalFields,
         ...preserveLocalCustomLinks,
         serviceLogs: mergedLogs,
@@ -1647,6 +2019,7 @@ export function mergeRemoteLeads(
       ...remote,
       ...preserveLocalMeetingFields,
       ...preserveLocalNextCallFields,
+      ...preserveLocalFollowUpOwner,
       ...preserveLocalProposalFields,
       ...preserveLocalCustomLinks,
       serviceLogs: mergedServiceLogs,
@@ -1807,7 +2180,7 @@ export function shouldUnlockMeetingAndProposal(
   if (manuallyUnlocked) return true;
   if (
     lead.status === 'Agendados' ||
-    lead.status === 'Reunião / Proposta' ||
+    lead.status === 'Proposta Enviada' ||
     lead.status === 'Fechado (Ganho)'
   ) {
     return true;
@@ -1858,6 +2231,7 @@ export function buildQuickNoAnswerOutcome(
     ...lead,
     callCount: (Number(lead.callCount) || 0) + 1,
     nextCallDate,
+    followUpOwner: lead.followUpOwner?.trim() || author || lead.owner || 'Cláudio',
     nextCallNote: lead.nextCallNote?.trim() || 'Retornar contato (+2 dias)',
     serviceLogs: [newLog, ...(Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [])],
   };
@@ -1915,6 +2289,7 @@ export function buildQuickNotInterestedOutcome(
     nextCallDate: '',
     nextCallTime: '',
     nextCallNote: '',
+    followUpOwner: '',
     serviceLogs: [newLog, ...(Array.isArray(lead.serviceLogs) ? lead.serviceLogs : [])],
   };
 }

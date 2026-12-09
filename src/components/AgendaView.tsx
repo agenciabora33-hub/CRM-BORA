@@ -12,6 +12,7 @@ import {
   Phone,
   Plus,
   Search,
+  User,
   Video,
   X,
   XCircle,
@@ -54,20 +55,17 @@ const PROTOTYPE_BADGE_META: Record<
   pending: {
     label: '🔴 Pendente',
     toastLabel: 'Status do modelo alterado para Pendente.',
-    className:
-      'border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-200',
+    className: 'border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-200',
   },
   in_progress: {
     label: '🟡 Em Produção',
     toastLabel: 'Status do modelo alterado para Em Produção.',
-    className:
-      'border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200',
+    className: 'border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200',
   },
   ready: {
     label: '🟢 Modelo Pronto',
     toastLabel: 'Modelo marcado como Pronto para apresentar!',
-    className:
-      'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200',
+    className: 'border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200',
   },
 };
 
@@ -96,7 +94,7 @@ function formatGroupCountLabel(items: UnifiedAgendaItem[]): string {
   if (meetings === 0) {
     return `${calls} ${calls === 1 ? 'retorno' : 'retornos'}`;
   }
-  return `${items.length} compromissos (${meetings} ${meetings === 1 ? 'reunião' : 'reuniões'} · ${calls} ${calls === 1 ? 'retorno' : 'retornos'})`;
+  return `${items.length} (${meetings}R · ${calls}L)`;
 }
 
 export function AgendaView({
@@ -106,7 +104,6 @@ export function AgendaView({
   onSelectLead,
   onUpdateLead,
 }: AgendaViewProps) {
-  const [ownerFilter, setOwnerFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<AgendaTypeFilter>('all');
   const [protoFilter, setProtoFilter] = useState<string>('all');
   const [quickFilter, setQuickFilter] = useState<AgendaQuickFilter>('all');
@@ -126,7 +123,8 @@ export function AgendaView({
   const [openMenuItemKey, setOpenMenuItemKey] = useState<string | null>(null);
   const [cancellingLead, setCancellingLead] = useState<Lead | null>(null);
   const [cancelAgendaReason, setCancelAgendaReason] = useState('Cliente desmarcou');
-  const [cancelAgendaTargetStatus, setCancelAgendaTargetStatus] = useState<LeadStatus>('Interesse / Conversa');
+  const [cancelAgendaTargetStatus, setCancelAgendaTargetStatus] =
+    useState<LeadStatus>('Interesse / Conversa');
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -152,15 +150,7 @@ export function AgendaView({
     };
   }, [openMenuItemKey]);
 
-  const ownerFilteredLeads = useMemo(() => {
-    if (ownerFilter === 'all') return leads;
-    return leads.filter((lead) => lead.owner === ownerFilter);
-  }, [leads, ownerFilter]);
-
-  const allUnifiedItems = useMemo(
-    () => getUnifiedAgendaItems(ownerFilteredLeads),
-    [ownerFilteredLeads]
-  );
+  const allUnifiedItems = useMemo(() => getUnifiedAgendaItems(leads), [leads]);
 
   const quickCounts = useMemo(
     () => getUnifiedAgendaCounts(allUnifiedItems),
@@ -178,15 +168,30 @@ export function AgendaView({
     [allUnifiedItems, typeFilter, quickFilter, search, protoFilter]
   );
 
-  const smartGroups = useMemo(
-    () => buildSmartUnifiedAgendaGroups(filteredItems),
-    [filteredItems]
-  );
+  const leftPartner = teamMembers[0] || 'Cláudio';
+  const rightPartner = teamMembers[1] || 'Elis';
 
-  const availableOwners = useMemo(
-    () => Array.from(new Set([...teamMembers, ...leads.map((l) => l.owner).filter(Boolean)])),
-    [leads, teamMembers]
-  );
+  const partnerColumns = useMemo(() => {
+    const rightItems = filteredItems.filter((item) => item.assignedPartner === rightPartner);
+    const leftItems = filteredItems.filter((item) => item.assignedPartner !== rightPartner);
+
+    return [
+      {
+        id: 'left',
+        partner: leftPartner,
+        items: leftItems,
+        overdueCount: leftItems.filter((i) => i.bucket === 'overdue').length,
+        groups: buildSmartUnifiedAgendaGroups(leftItems),
+      },
+      {
+        id: 'right',
+        partner: rightPartner,
+        items: rightItems,
+        overdueCount: rightItems.filter((i) => i.bucket === 'overdue').length,
+        groups: buildSmartUnifiedAgendaGroups(rightItems),
+      },
+    ];
+  }, [filteredItems, leftPartner, rightPartner]);
 
   const handleCyclePrototypeStatus = (lead: Lead) => {
     const nextStatus = getNextPrototypeStatus(lead.prototypeStatus);
@@ -207,12 +212,17 @@ export function AgendaView({
             ? { nextCallDate: item.dateStr }
             : {}),
           nextCallTime: cleaned,
+          followUpOwner: item.lead.followUpOwner || item.assignedPartner,
         },
         `Horário de retorno definido para ${cleaned}!`
       );
     } else {
       onUpdateLead(
-        { ...item.lead, meetingTime: cleaned },
+        {
+          ...item.lead,
+          meetingTime: cleaned,
+          followUpOwner: item.lead.followUpOwner || item.assignedPartner,
+        },
         `Horário definido para ${cleaned}!`
       );
     }
@@ -225,9 +235,10 @@ export function AgendaView({
       {
         ...lead,
         prototypeUrl: cleaned,
-        prototypeStatus: cleaned && (lead.prototypeStatus || 'pending') === 'pending'
-          ? 'ready'
-          : lead.prototypeStatus || 'pending',
+        prototypeStatus:
+          cleaned && (lead.prototypeStatus || 'pending') === 'pending'
+            ? 'ready'
+            : lead.prototypeStatus || 'pending',
       },
       cleaned ? 'Link do modelo salvo!' : 'Link do modelo removido.'
     );
@@ -240,13 +251,13 @@ export function AgendaView({
       timestamp: formatNowBR(),
       author: activeUser,
       contactType: 'Pessoal',
-      targetStatus: 'Reunião / Proposta',
+      targetStatus: 'Proposta Enviada',
       content: 'Reunião concluída e apresentação do modelo realizada.',
     };
     onUpdateLead(
       {
         ...lead,
-        status: 'Reunião / Proposta',
+        status: 'Proposta Enviada',
         nextFollowUp: '',
         meetingTime: '',
         serviceLogs: [newLog, ...(lead.serviceLogs || [])],
@@ -273,6 +284,7 @@ export function AgendaView({
         nextCallDate: '',
         nextCallTime: '',
         nextCallNote: '',
+        followUpOwner: '',
         ...(shouldClearFollowUp ? { nextFollowUp: '' } : {}),
         serviceLogs: [newLog, ...(item.lead.serviceLogs || [])],
       },
@@ -290,6 +302,7 @@ export function AgendaView({
         nextCallDate: '',
         nextCallTime: '',
         nextCallNote: '',
+        followUpOwner: '',
         ...(shouldClearFollowUp ? { nextFollowUp: '' } : {}),
       },
       'Retorno removido da agenda.'
@@ -345,6 +358,7 @@ export function AgendaView({
           ...item.lead,
           nextCallDate: rescheduleDate,
           nextCallTime: rescheduleTime,
+          followUpOwner: item.lead.followUpOwner || item.assignedPartner,
           ...(item.sourceField === 'nextFollowUp' ? { nextFollowUp: rescheduleDate } : {}),
           serviceLogs: [newLog, ...(item.lead.serviceLogs || [])],
         },
@@ -354,21 +368,24 @@ export function AgendaView({
       return;
     }
 
+    const nextMeetingStatus: LeadStatus =
+      item.lead.status === 'Proposta Enviada' ? 'Proposta Enviada' : 'Agendados';
     const newLog: ServiceLog = {
       id: generateUuid(),
       timestamp: formatNowBR(),
       author: activeUser,
       contactType: 'WhatsApp',
-      targetStatus: 'Reunião / Proposta',
+      targetStatus: nextMeetingStatus,
       scheduledBadge: `📅 Reunião reagendada para ${formattedDate}${timePart}`,
       content: `Reunião reagendada para ${formatDateBR(rescheduleDate)}${timePart}.`,
     };
     onUpdateLead(
       {
         ...item.lead,
-        status: 'Reunião / Proposta',
+        status: nextMeetingStatus,
         nextFollowUp: rescheduleDate,
         meetingTime: rescheduleTime,
+        followUpOwner: item.lead.followUpOwner || item.assignedPartner,
         serviceLogs: [newLog, ...(item.lead.serviceLogs || [])],
       },
       'Reunião reagendada com sucesso!'
@@ -377,74 +394,57 @@ export function AgendaView({
   };
 
   return (
-    <section aria-label="Agenda de Reuniões" className="flex flex-col gap-4">
-      {/* 1. Cabeçalho Inteligente com Resumo, Busca Rápida e Pílulas de 1 Clique */}
+    <section aria-label="Agenda de Contatos" className="flex flex-col gap-4">
+      {/* 1. Cabeçalho Unificado com Busca Rápida e Pílulas Globais */}
       <header className="rounded-xl border border-zinc-800 bg-[#111113] p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2 flex-wrap">
               <Calendar className="h-5 w-5 text-[#F97316] shrink-0" />
-              <span>Agenda de Reuniões</span>
-              <span className="font-mono tabular-nums text-xs font-normal text-zinc-400">
+              <span>Agenda de Contatos</span>
+              <span className="font-mono tabular-nums text-xs font-semibold text-zinc-300">
                 ({filteredItems.length})
               </span>
             </h1>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Controle completo de reuniões agendadas, próximas ligações, retornos e protótipos por prioridade temporal.
+            <p className="text-xs text-[#E4E4E7]/85 mt-0.5">
+              Controle de ligações, retornos e reuniões agendadas por sócio em ordem de prioridade.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-            <div className="relative w-full sm:w-56">
-              <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="relative w-full sm:w-64">
+              <Search className="h-3.5 w-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar empresa, decisor ou nota..."
-                aria-label="Buscar compromisso por empresa, decisor ou lembrete"
-                className="w-full rounded-md border border-zinc-800 bg-[#09090B] pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+                placeholder="Buscar empresa, decisor ou telefone..."
+                aria-label="Buscar compromisso por empresa, decisor ou telefone"
+                className="w-full rounded-md border border-zinc-800 bg-[#09090B] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:flex items-center gap-2">
-              <select
-                aria-label="Filtrar agenda por sócio"
-                value={ownerFilter}
-                onChange={(e) => setOwnerFilter(e.target.value)}
-                className="rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-              >
-                <option value="all">Sócios ({leads.length})</option>
-                {availableOwners.map((member) => (
-                  <option key={member} value={member}>
-                    {member}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filtrar agenda por status do modelo"
-                value={protoFilter}
-                onChange={(e) => setProtoFilter(e.target.value)}
-                className="rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-              >
-                <option value="all">Status do Modelo</option>
-                <option value="pending">🔴 Pendente</option>
-                <option value="in_progress">🟡 Em Produção</option>
-                <option value="ready">🟢 Modelo Pronto</option>
-              </select>
-            </div>
+            <select
+              aria-label="Filtrar agenda por status do modelo"
+              value={protoFilter}
+              onChange={(e) => setProtoFilter(e.target.value)}
+              className="rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
+            >
+              <option value="all">Status do Modelo</option>
+              <option value="pending">🔴 Pendente</option>
+              <option value="in_progress">🟡 Em Produção</option>
+              <option value="ready">🟢 Modelo Pronto</option>
+            </select>
           </div>
         </div>
 
-        {/* Pílulas de Tipo e Filtro Rápido (1 Clique) */}
+        {/* Pílulas de Tipo e Filtro Rápido (Aplicadas simultaneamente nas 2 colunas) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
           <div
             role="tablist"
             aria-label="Filtros rápidos da agenda"
             className="flex flex-wrap items-center gap-2"
           >
-            {/* Type filter tabs */}
             <button
               type="button"
               role="tab"
@@ -456,12 +456,12 @@ export function AgendaView({
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 typeFilter === 'all' && quickFilter === 'all'
-                  ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
-                  : 'border-zinc-800 bg-[#18181B] text-zinc-300 hover:border-zinc-600'
+                  ? 'border-[#F97316] bg-[#F97316]/15 text-white font-semibold'
+                  : 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:border-zinc-600'
               }`}
             >
               <span>Tudo</span>
-              <span className="font-mono tabular-nums text-[11px] opacity-85">
+              <span className="font-mono tabular-nums text-[11px] opacity-90">
                 ({quickCounts.all})
               </span>
             </button>
@@ -474,13 +474,13 @@ export function AgendaView({
               onClick={() => setTypeFilter((prev) => (prev === 'meeting' ? 'all' : 'meeting'))}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 typeFilter === 'meeting'
-                  ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
-                  : 'border-zinc-800 bg-[#18181B] text-zinc-300 hover:border-zinc-600'
+                  ? 'border-[#F97316] bg-[#F97316]/15 text-white font-semibold'
+                  : 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:border-zinc-600'
               }`}
             >
               <span aria-hidden="true">📅</span>
               <span>Reuniões</span>
-              <span className="font-mono tabular-nums text-[11px] opacity-85">
+              <span className="font-mono tabular-nums text-[11px] opacity-90">
                 ({quickCounts.meetings})
               </span>
             </button>
@@ -495,7 +495,7 @@ export function AgendaView({
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 typeFilter === 'call_return'
-                  ? 'border-blue-500 bg-blue-500/20 text-blue-100'
+                  ? 'border-blue-500 bg-blue-500/20 text-white font-semibold'
                   : 'border-blue-500/30 bg-blue-950/20 text-blue-200 hover:border-blue-400/60'
               }`}
             >
@@ -516,7 +516,7 @@ export function AgendaView({
               onClick={() => setQuickFilter((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 quickFilter === 'overdue'
-                  ? 'border-red-500 bg-red-500/20 text-red-100'
+                  ? 'border-red-500 bg-red-500/20 text-white font-semibold'
                   : quickCounts.overdue > 0
                     ? 'border-red-500/35 bg-red-950/25 text-red-200 hover:border-red-400/60'
                     : 'border-zinc-800 bg-[#18181B] text-zinc-400 hover:border-zinc-700'
@@ -539,13 +539,13 @@ export function AgendaView({
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 quickFilter === 'today_tomorrow'
-                  ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
-                  : 'border-zinc-800 bg-[#18181B] text-zinc-300 hover:border-zinc-600'
+                  ? 'border-[#F97316] bg-[#F97316]/15 text-white font-semibold'
+                  : 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:border-zinc-600'
               }`}
             >
               <span aria-hidden="true">🔥</span>
               <span>Hoje & Amanhã</span>
-              <span className="font-mono tabular-nums text-[11px] opacity-85">
+              <span className="font-mono tabular-nums text-[11px] opacity-90">
                 ({quickCounts.todayTomorrow})
               </span>
             </button>
@@ -560,7 +560,7 @@ export function AgendaView({
               }
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 quickFilter === 'missing_model'
-                  ? 'border-[#F97316] bg-[#F97316]/15 text-orange-100'
+                  ? 'border-[#F97316] bg-[#F97316]/15 text-white font-semibold'
                   : quickCounts.missingModel > 0
                     ? 'border-amber-500/30 bg-amber-950/15 text-amber-200 hover:border-amber-400/50'
                     : 'border-zinc-800 bg-[#18181B] text-zinc-400 hover:border-zinc-700'
@@ -577,7 +577,6 @@ export function AgendaView({
           {(typeFilter !== 'all' ||
             quickFilter !== 'all' ||
             protoFilter !== 'all' ||
-            ownerFilter !== 'all' ||
             search.trim() !== '') && (
             <button
               type="button"
@@ -585,10 +584,9 @@ export function AgendaView({
                 setTypeFilter('all');
                 setQuickFilter('all');
                 setProtoFilter('all');
-                setOwnerFilter('all');
                 setSearch('');
               }}
-              className="self-start sm:self-auto inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer whitespace-nowrap"
+              className="self-start sm:self-auto inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-white cursor-pointer whitespace-nowrap"
             >
               <X className="h-3.5 w-3.5" />
               <span>Limpar filtros</span>
@@ -597,555 +595,620 @@ export function AgendaView({
         </div>
       </header>
 
-      {/* 5. Agrupamento Temporal Inteligente */}
-      {smartGroups.length === 0 ? (
-        <div className="rounded-xl border border-zinc-800 bg-[#111113] py-14 px-6 text-center">
-          <Calendar className="h-8 w-8 text-zinc-600 mx-auto mb-3" />
-          <p className="text-sm font-semibold text-zinc-200">
-            Nenhum compromisso encontrado para os filtros selecionados.
-          </p>
-          <p className="text-xs text-zinc-400 mt-1">
-            Ajuste os filtros acima ou agende uma reunião ou retorno no dossiê de um lead.
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {smartGroups.map((group) => {
-            const isOverdueGroup = group.key === 'overdue';
-            const isTodayGroup = group.key === 'today';
-
-            return (
-              <section
-                key={group.key}
-                data-testid={`agenda-group-${group.key}`}
-                aria-label={group.label}
-                className={`rounded-xl border bg-[#111113] overflow-visible ${
-                  isOverdueGroup
-                    ? 'border-zinc-800 border-l-2 border-l-red-500/75'
-                    : isTodayGroup
-                      ? 'border-orange-500/40'
-                      : 'border-zinc-800'
-                }`}
-              >
-                <div
-                  className={`px-4 py-2.5 border-b border-zinc-800/90 rounded-t-xl flex items-center justify-between gap-2 ${
-                    isOverdueGroup
-                      ? 'bg-red-950/20'
-                      : isTodayGroup
-                        ? 'bg-orange-950/20'
-                        : 'bg-[#09090B]/60'
-                  }`}
-                >
-                  <h2 className="font-display text-sm font-bold text-white tracking-tight">
-                    {group.label}
+      {/* 2. Divisão em 2 Colunas Lado a Lado por Sócio (50% / 50%) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {partnerColumns.map((col) => {
+          const isCurrentOperator = activeUser === col.partner;
+          return (
+            <section
+              key={col.id}
+              data-testid={`agenda-partner-col-${col.partner}`}
+              aria-label={`Agenda de ${col.partner}`}
+              className="rounded-xl border border-zinc-800 bg-[#111113] flex flex-col overflow-visible"
+            >
+              {/* Cabeçalho da Coluna do Sócio */}
+              <div className="px-4 py-3 border-b border-zinc-800 bg-[#09090B]/90 rounded-t-xl flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`h-7 w-7 rounded-full border text-xs font-bold flex items-center justify-center shrink-0 ${
+                      isCurrentOperator
+                        ? 'bg-[#F97316]/20 border-[#F97316] text-white'
+                        : 'bg-zinc-800 border-zinc-700 text-white'
+                    }`}
+                  >
+                    <User className="h-3.5 w-3.5" />
+                  </span>
+                  <h2 className="font-display text-sm sm:text-base font-bold tracking-tight text-white truncate">
+                    👤 AGENDA — {col.partner.toUpperCase()}
                   </h2>
-                  <span className="font-mono tabular-nums text-xs text-zinc-400">
-                    {formatGroupCountLabel(group.items)}
+                  {isCurrentOperator && (
+                    <span className="rounded border border-[#F97316]/50 bg-[#F97316]/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-200 whitespace-nowrap">
+                      Você
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    data-testid={`agenda-col-count-${col.partner}`}
+                    className="inline-flex items-center rounded-full border border-zinc-700 bg-[#18181B] px-2.5 py-0.5 text-xs font-mono tabular-nums font-semibold text-white"
+                  >
+                    {col.items.length} {col.items.length === 1 ? 'compromisso' : 'compromissos'}
+                  </span>
+                  <span
+                    data-testid={`agenda-col-overdue-${col.partner}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-mono tabular-nums font-semibold ${
+                      col.overdueCount > 0
+                        ? 'border-red-500/50 bg-red-950/50 text-red-200'
+                        : 'border-zinc-800 bg-[#18181B] text-zinc-400'
+                    }`}
+                  >
+                    {col.overdueCount > 0 ? '⚠️' : '✓'} {col.overdueCount}{' '}
+                    {col.overdueCount === 1 ? 'atrasado' : 'atrasados'}
                   </span>
                 </div>
+              </div>
 
-                <div className="p-2.5 sm:p-3 flex flex-col gap-2.5">
-                  {group.items.map((item) => {
-                    const { lead, bucket, dateStr, timeStr, entryType, key, note } = item;
-                    const isCallReturn = entryType === 'call_return';
-                    const protoStatus: PrototypeStatus = lead.prototypeStatus || 'pending';
-                    const protoMeta = PROTOTYPE_BADGE_META[protoStatus];
-                    const prototypeHref = normalizeExternalUrl(lead.prototypeUrl || '');
-                    const meetingHref = normalizeExternalUrl(lead.meetingUrl || '');
-                    const whatsappHref = isCallReturn
-                      ? buildCallReturnWhatsAppUrl(lead, note) || buildWhatsAppUrl(lead.phone)
-                      : buildMeetingReminderWhatsAppUrl(lead) || buildWhatsAppUrl(lead.phone);
-                    const telHref = lead.phone
-                      ? `tel:${lead.phone.replace(/[^\d+]/g, '')}`
-                      : null;
-                    const dayBadge = formatAgendaDayBadge(dateStr, bucket);
-                    const formatChip = formatMeetingFormatChip(lead.meetingFormat);
-                    const diagnosticSummary = getAgendaDiagnosticSummary(lead);
-
-                    const isEditingTime = editingTimeItemKey === key;
-                    const isEditingProtoLink = !isCallReturn && editingProtoLinkLeadId === lead.id;
-                    const isRescheduling = reschedulingItemKey === key;
-                    const isMenuOpen = openMenuItemKey === key;
+              {/* Lista Cronológica Agrupada Dentro da Coluna */}
+              <div className="p-3 flex flex-col gap-3">
+                {col.groups.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-zinc-800 bg-[#09090B]/50 py-12 px-4 text-center">
+                    <Calendar className="h-7 w-7 text-zinc-600 mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-white">
+                      Nenhum compromisso para {col.partner}.
+                    </p>
+                    <p className="text-[11px] text-zinc-400 mt-1">
+                      Agende um retorno ou atribua um contato para {col.partner} no dossiê do lead.
+                    </p>
+                  </div>
+                ) : (
+                  col.groups.map((group) => {
+                    const isOverdueGroup = group.key === 'overdue';
+                    const isTodayGroup = group.key === 'today';
 
                     return (
-                      <article
-                        key={key}
-                        data-testid={
-                          isCallReturn ? `agenda-call-row-${lead.id}` : `agenda-row-${lead.id}`
-                        }
-                        className={`rounded-xl border bg-[#18181B] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors ${
-                          isCallReturn
-                            ? 'border-blue-500/25 hover:border-blue-400/50'
-                            : 'border-[#27272A] hover:border-zinc-600'
+                      <div
+                        key={`${col.partner}:${group.key}`}
+                        data-testid={`agenda-group-${col.partner}-${group.key}`}
+                        className={`rounded-xl border bg-[#0D0D12]/80 overflow-visible ${
+                          isOverdueGroup
+                            ? 'border-zinc-800 border-l-2 border-l-red-500/80'
+                            : isTodayGroup
+                              ? 'border-orange-500/40'
+                              : 'border-zinc-800'
                         }`}
                       >
-                        {/* Left + Center Wrapper */}
-                        <div className="flex flex-col sm:flex-row sm:items-stretch gap-3.5 min-w-0 flex-1">
-                          {/* 2. Bloco de Calendário Moderno (136px fixo em sm+) */}
-                          <div
-                            className={`w-full sm:w-[136px] shrink-0 rounded-lg border bg-[#09090B] px-3 py-2.5 flex sm:flex-col items-center sm:items-start justify-between sm:justify-center gap-1.5 ${
-                              isCallReturn ? 'border-blue-500/30' : 'border-zinc-800'
-                            }`}
-                          >
-                            <span
-                              className={`text-[11px] font-bold uppercase tracking-wider leading-none ${
-                                dayBadge.tone === 'overdue'
-                                  ? 'text-red-400'
-                                  : isCallReturn && (dayBadge.tone === 'today' || dayBadge.tone === 'tomorrow')
-                                    ? 'text-blue-400'
-                                    : dayBadge.tone === 'today' || dayBadge.tone === 'tomorrow'
-                                      ? 'text-[#F97316]'
-                                      : 'text-zinc-300'
-                              }`}
-                            >
-                              {dayBadge.label}
-                            </span>
-
-                            {isEditingTime ? (
-                              <div className="flex flex-col gap-1.5 w-full mt-0.5">
-                                <input
-                                  type="time"
-                                  aria-label={`Definir horário para ${lead.companyName}`}
-                                  value={inlineTimeValue}
-                                  onChange={(e) => setInlineTimeValue(e.target.value)}
-                                  className="w-full rounded border border-zinc-700 bg-[#18181B] px-1.5 py-1 text-xs font-mono text-white focus:border-[#F97316] focus:outline-none"
-                                />
-                                <div className="flex flex-wrap gap-1">
-                                  {MEETING_TIME_SHORTCUTS.slice(0, 4).map((slot) => (
-                                    <button
-                                      key={slot}
-                                      type="button"
-                                      onClick={() => handleSaveInlineTime(item, slot)}
-                                      className="px-1.5 py-0.5 rounded border border-zinc-700 bg-[#18181B] hover:border-[#F97316] text-[10px] font-mono text-zinc-200 cursor-pointer"
-                                    >
-                                      {slot}
-                                    </button>
-                                  ))}
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveInlineTime(item, inlineTimeValue)}
-                                    className="flex-1 rounded bg-[#F97316] hover:bg-[#EA580C] px-1.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
-                                  >
-                                    Salvar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingTimeItemKey(null)}
-                                    aria-label="Cancelar edição de horário"
-                                    className="p-0.5 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                                  >
-                                    <X className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            ) : timeStr ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingTimeItemKey(key);
-                                  setInlineTimeValue(timeStr);
-                                }}
-                                title="Clique para alterar o horário"
-                                className={`group/time inline-flex items-baseline gap-1 font-mono tabular-nums text-lg font-bold text-white leading-tight transition-colors cursor-pointer ${
-                                  isCallReturn ? 'hover:text-blue-400' : 'hover:text-[#F97316]'
-                                }`}
-                              >
-                                <span>{timeStr}</span>
-                                <Pencil className="h-2.5 w-2.5 opacity-0 group-hover/time:opacity-70 transition-opacity" />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                data-testid={
-                                  isCallReturn
-                                    ? `agenda-call-set-time-${lead.id}`
-                                    : `agenda-set-time-${lead.id}`
-                                }
-                                onClick={() => {
-                                  setEditingTimeItemKey(key);
-                                  setInlineTimeValue(isCallReturn ? '09:00' : '14:00');
-                                }}
-                                className={`inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-700 bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors cursor-pointer whitespace-nowrap ${
-                                  isCallReturn
-                                    ? 'hover:border-blue-400 hover:text-blue-200'
-                                    : 'hover:border-[#F97316] hover:text-orange-200'
-                                }`}
-                              >
-                                <Plus className="h-3 w-3" />
-                                <span>Definir hora</span>
-                              </button>
-                            )}
-
-                            {isCallReturn ? (
-                              <span className="text-[11px] text-blue-300 flex items-center gap-1 whitespace-nowrap font-medium">
-                                <Phone className="h-3 w-3 shrink-0" />
-                                <span>Retorno</span>
-                              </span>
-                            ) : (
-                              <span className="text-[11px] text-zinc-400 flex items-center gap-1 whitespace-nowrap">
-                                <span aria-hidden="true">{formatChip.icon}</span>
-                                <span>{formatChip.label}</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {/* 3. Card Central Rico em Contexto */}
-                          <div className="min-w-0 flex-1 flex flex-col justify-center gap-2">
-                            {/* Linha 1: Empresa + Tipo + Nicho + Sócio */}
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => onSelectLead(lead)}
-                                className={`font-display text-base font-semibold text-white transition-colors text-left truncate max-w-full cursor-pointer ${
-                                  isCallReturn ? 'hover:text-blue-400' : 'hover:text-[#F97316]'
-                                }`}
-                              >
-                                {lead.companyName}
-                              </button>
-
-                              {isCallReturn ? (
-                                <span className="inline-flex items-center gap-1 rounded border border-blue-500/40 bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-200 whitespace-nowrap">
-                                  📞 Ligação / Retorno
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded border border-orange-500/35 bg-orange-500/10 px-2 py-0.5 text-[11px] font-semibold text-orange-200 whitespace-nowrap">
-                                  📅 Reunião
-                                </span>
-                              )}
-
-                              <span className="inline-flex items-center rounded border border-zinc-700/80 bg-[#111113] px-2 py-0.5 text-[11px] font-medium text-zinc-300 whitespace-nowrap">
-                                {lead.niche || 'Outro'}
-                              </span>
-
-                              {isCallReturn && (
-                                <span className="inline-flex items-center rounded border border-zinc-800 bg-[#09090B] px-2 py-0.5 text-[11px] text-zinc-400 whitespace-nowrap">
-                                  {lead.status}
-                                </span>
-                              )}
-
-                              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-300 whitespace-nowrap">
-                                <span className="h-4 w-4 rounded-full bg-zinc-800 border border-zinc-700 text-[10px] font-semibold text-zinc-200 inline-flex items-center justify-center">
-                                  {getOwnerInitial(lead.owner)}
-                                </span>
-                                <span>{lead.owner}</span>
-                              </span>
-                            </div>
-
-                            {/* Linha 2: Decisor + Telefone (para retornos) + Resumo do Diagnóstico */}
-                            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400 min-w-0">
-                              <span className="text-zinc-200 font-medium whitespace-nowrap">
-                                👤 Decisor: {lead.contactName?.trim() || 'Não informado'}
-                              </span>
-                              {lead.phone && (
-                                <>
-                                  <span className="hidden sm:inline text-zinc-600" aria-hidden="true">
-                                    •
-                                  </span>
-                                  <span className="font-mono tabular-nums text-zinc-300 whitespace-nowrap">
-                                    📱 {lead.phone}
-                                  </span>
-                                </>
-                              )}
-                              <span className="hidden sm:inline text-zinc-600" aria-hidden="true">
-                                •
-                              </span>
-                              <span className="text-zinc-400 truncate max-w-full" title={diagnosticSummary}>
-                                🎯 Dor: {diagnosticSummary}
-                              </span>
-                            </div>
-
-                            {/* Linha 3: Motivo/Lembrete (para Ligação/Retorno) OU Esteira do Modelo (para Reunião) */}
-                            {isCallReturn ? (
-                              <div className="flex flex-wrap items-center gap-2">
-                                {note ? (
-                                  <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/30 bg-blue-950/25 px-2.5 py-1 text-xs text-blue-100">
-                                    <span aria-hidden="true">💬</span>
-                                    <span>{note}</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-[11px] text-zinc-500 italic">
-                                    Sem lembrete curto cadastrado — clique em Dossiê para adicionar detalhes.
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  data-testid={`agenda-proto-toggle-${lead.id}`}
-                                  onClick={() => handleCyclePrototypeStatus(lead)}
-                                  title="Clique para alternar o status do modelo"
-                                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${protoMeta.className}`}
-                                >
-                                  <span>{protoMeta.label}</span>
-                                </button>
-
-                                {isEditingProtoLink ? (
-                                  <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[220px] max-w-md">
-                                    <input
-                                      type="url"
-                                      value={inlineProtoLink}
-                                      onChange={(e) => setInlineProtoLink(e.target.value)}
-                                      placeholder="https://projeto.vercel.app"
-                                      aria-label={`URL do modelo para ${lead.companyName}`}
-                                      className="flex-1 min-w-[160px] rounded-md border border-zinc-700 bg-[#09090B] px-2.5 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSaveInlineProtoLink(lead)}
-                                      className="rounded-md bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
-                                    >
-                                      Salvar
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setEditingProtoLinkLeadId(null)}
-                                      aria-label="Cancelar link do modelo"
-                                      className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                                    >
-                                      <X className="h-3.5 w-3.5" />
-                                    </button>
-                                  </div>
-                                ) : prototypeHref ? (
-                                  <div className="inline-flex items-center gap-1">
-                                    <a
-                                      href={prototypeHref}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-2.5 py-1 text-[11px] font-semibold text-sky-200 transition-colors whitespace-nowrap"
-                                    >
-                                      <Link2 className="h-3 w-3" />
-                                      <span>Abrir Modelo Prontinho</span>
-                                    </a>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setEditingProtoLinkLeadId(lead.id);
-                                        setInlineProtoLink(lead.prototypeUrl || '');
-                                      }}
-                                      title="Editar link do modelo"
-                                      aria-label={`Editar link do modelo de ${lead.companyName}`}
-                                      className="p-1 rounded border border-zinc-800 bg-[#111113] text-zinc-400 hover:text-zinc-100 hover:border-zinc-600 cursor-pointer"
-                                    >
-                                      <Pencil className="h-3 w-3" />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    data-testid={`agenda-add-proto-link-${lead.id}`}
-                                    onClick={() => {
-                                      setEditingProtoLinkLeadId(lead.id);
-                                      setInlineProtoLink('');
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-700 bg-[#111113] hover:border-zinc-500 hover:text-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition-colors cursor-pointer whitespace-nowrap"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                    <span>Colar Link do Modelo</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                        <div
+                          className={`px-3 py-2 border-b border-zinc-800/80 rounded-t-xl flex items-center justify-between gap-2 ${
+                            isOverdueGroup
+                              ? 'bg-red-950/25'
+                              : isTodayGroup
+                                ? 'bg-orange-950/25'
+                                : 'bg-[#09090B]/80'
+                          }`}
+                        >
+                          <h3 className="font-display text-xs font-bold uppercase tracking-wider text-white">
+                            {group.label}
+                          </h3>
+                          <span className="font-mono tabular-nums text-[11px] font-semibold text-zinc-300">
+                            {formatGroupCountLabel(group.items)}
+                          </span>
                         </div>
 
-                        {/* 4. Botões de Ação (Direita / Abaixo no mobile) */}
-                        <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-zinc-800/80 lg:justify-end">
-                          {isRescheduling ? (
-                            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-500/40 bg-[#09090B] p-1.5">
-                              <input
-                                type="date"
-                                aria-label={isCallReturn ? 'Nova data do retorno' : 'Nova data da reunião'}
-                                value={rescheduleDate}
-                                onChange={(e) => setRescheduleDate(e.target.value)}
-                                className="rounded border border-zinc-800 bg-[#111113] px-2 py-1 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
-                              />
-                              <input
-                                type="time"
-                                aria-label={isCallReturn ? 'Novo horário do retorno' : 'Novo horário da reunião'}
-                                value={rescheduleTime}
-                                onChange={(e) => setRescheduleTime(e.target.value)}
-                                className="rounded border border-zinc-800 bg-[#111113] px-2 py-1 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleConfirmReschedule(item)}
-                                aria-label="Confirmar reagendamento"
-                                className="inline-flex items-center gap-1 rounded bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>Confirmar</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setReschedulingItemKey(null)}
-                                aria-label="Cancelar reagendamento"
-                                className="p-1 rounded text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onSelectLead(lead)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-[#111113] hover:border-zinc-500 hover:text-white px-3 py-1.5 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
-                              >
-                                <FolderOpen className="h-3.5 w-3.5 text-zinc-400" />
-                                <span>Dossiê</span>
-                              </button>
+                        <div className="p-2.5 flex flex-col gap-2.5">
+                          {group.items.map((item) => {
+                            const {
+                              lead,
+                              bucket,
+                              dateStr,
+                              timeStr,
+                              entryType,
+                              key,
+                              note,
+                              assignedPartner,
+                            } = item;
+                            const isCallReturn = entryType === 'call_return';
+                            const protoStatus: PrototypeStatus = lead.prototypeStatus || 'pending';
+                            const protoMeta = PROTOTYPE_BADGE_META[protoStatus];
+                            const prototypeHref = normalizeExternalUrl(lead.prototypeUrl || '');
+                            const meetingHref = normalizeExternalUrl(lead.meetingUrl || '');
+                            const whatsappHref = isCallReturn
+                              ? buildCallReturnWhatsAppUrl(lead, note) || buildWhatsAppUrl(lead.phone)
+                              : buildMeetingReminderWhatsAppUrl(lead) || buildWhatsAppUrl(lead.phone);
+                            const telHref = lead.phone
+                              ? `tel:${lead.phone.replace(/[^\d+]/g, '')}`
+                              : null;
+                            const dayBadge = formatAgendaDayBadge(dateStr, bucket);
+                            const formatChip = formatMeetingFormatChip(lead.meetingFormat);
+                            const diagnosticSummary = getAgendaDiagnosticSummary(lead);
 
-                              {isCallReturn && telHref && (
-                                <a
-                                  href={telHref}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 px-3 py-1.5 text-xs font-semibold text-blue-200 transition-colors whitespace-nowrap"
-                                >
-                                  <Phone className="h-3.5 w-3.5 text-blue-400" />
-                                  <span>Ligar</span>
-                                </a>
-                              )}
+                            const isEditingTime = editingTimeItemKey === key;
+                            const isEditingProtoLink =
+                              !isCallReturn && editingProtoLinkLeadId === lead.id;
+                            const isRescheduling = reschedulingItemKey === key;
+                            const isMenuOpen = openMenuItemKey === key;
+                            const isDelegated = Boolean(
+                              lead.followUpOwner?.trim() && lead.followUpOwner.trim() !== lead.owner
+                            );
 
-                              {whatsappHref && (
-                                <a
-                                  href={whatsappHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition-colors whitespace-nowrap"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
-                                  <span>WhatsApp</span>
-                                </a>
-                              )}
-
-                              {!isCallReturn && meetingHref && (
-                                <a
-                                  href={meetingHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-3 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap"
-                                >
-                                  <Video className="h-3.5 w-3.5" />
-                                  <span>Entrar na Call</span>
-                                </a>
-                              )}
-
-                              <button
-                                type="button"
+                            return (
+                              <article
+                                key={key}
                                 data-testid={
-                                  isCallReturn
-                                    ? `agenda-call-conclude-${lead.id}`
-                                    : `agenda-conclude-${lead.id}`
+                                  isCallReturn ? `agenda-call-row-${lead.id}` : `agenda-row-${lead.id}`
                                 }
-                                onClick={() =>
+                                className={`rounded-xl border bg-[#18181B] p-3 flex flex-col gap-3 transition-colors ${
                                   isCallReturn
-                                    ? handleConcludeCallReturn(item)
-                                    : handleConcludeMeeting(lead)
-                                }
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 text-xs font-medium text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                                    ? 'border-blue-500/30 hover:border-blue-400/60'
+                                    : 'border-[#27272A] hover:border-zinc-500'
+                                }`}
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                                <span>Concluir</span>
-                              </button>
-
-                              {/* Menu Agrupado */}
-                              <div
-                                className="relative"
-                                ref={isMenuOpen ? menuContainerRef : undefined}
-                              >
-                                <button
-                                  type="button"
-                                  data-testid={
-                                    isCallReturn
-                                      ? `agenda-call-more-actions-${lead.id}`
-                                      : `agenda-more-actions-${lead.id}`
-                                  }
-                                  aria-haspopup="menu"
-                                  aria-expanded={isMenuOpen}
-                                  aria-label={`Mais ações para ${lead.companyName}`}
-                                  title={
-                                    isCallReturn
-                                      ? 'Reagendar ou cancelar retorno'
-                                      : 'Reagendar, cancelar ou marcar No-Show'
-                                  }
-                                  onClick={() =>
-                                    setOpenMenuItemKey((prev) => (prev === key ? null : key))
-                                  }
-                                  className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-zinc-800 bg-[#111113] hover:border-zinc-600 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </button>
-
-                                {isMenuOpen && (
+                                {/* Top: Date/Time Card + Lead Context */}
+                                <div className="flex flex-col sm:flex-row sm:items-stretch gap-3 min-w-0">
+                                  {/* Bloco Data / Hora */}
                                   <div
-                                    role="menu"
-                                    aria-label={`Opções para ${lead.companyName}`}
-                                    className="absolute right-0 mt-1.5 w-48 rounded-lg border border-zinc-700 bg-[#111113] shadow-xl py-1 z-30"
+                                    className={`w-full sm:w-[128px] shrink-0 rounded-lg border bg-[#09090B] px-2.5 py-2 flex sm:flex-col items-center sm:items-start justify-between sm:justify-center gap-1 ${
+                                      isCallReturn ? 'border-blue-500/35' : 'border-zinc-800'
+                                    }`}
                                   >
-                                    <button
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => handleStartReschedule(item)}
-                                      className="w-full px-3 py-2 text-left text-xs font-medium text-zinc-200 hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                    <span
+                                      className={`text-[11px] font-bold uppercase tracking-wider leading-none ${
+                                        dayBadge.tone === 'overdue'
+                                          ? 'text-red-400'
+                                          : isCallReturn &&
+                                              (dayBadge.tone === 'today' || dayBadge.tone === 'tomorrow')
+                                            ? 'text-blue-300'
+                                            : dayBadge.tone === 'today' || dayBadge.tone === 'tomorrow'
+                                              ? 'text-[#F97316]'
+                                              : 'text-zinc-200'
+                                      }`}
                                     >
-                                      <CalendarClock className="h-3.5 w-3.5 text-amber-400" />
-                                      <span>{isCallReturn ? 'Reagendar Retorno' : 'Reagendar'}</span>
-                                    </button>
+                                      {dayBadge.label}
+                                    </span>
 
-                                    {isCallReturn ? (
+                                    {isEditingTime ? (
+                                      <div className="flex flex-col gap-1.5 w-full mt-0.5">
+                                        <input
+                                          type="time"
+                                          aria-label={`Definir horário para ${lead.companyName}`}
+                                          value={inlineTimeValue}
+                                          onChange={(e) => setInlineTimeValue(e.target.value)}
+                                          className="w-full rounded border border-zinc-700 bg-[#18181B] px-1.5 py-1 text-xs font-mono text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none"
+                                        />
+                                        <div className="flex flex-wrap gap-1">
+                                          {MEETING_TIME_SHORTCUTS.slice(0, 4).map((slot) => (
+                                            <button
+                                              key={slot}
+                                              type="button"
+                                              onClick={() => handleSaveInlineTime(item, slot)}
+                                              className="px-1.5 py-0.5 rounded border border-zinc-700 bg-[#18181B] hover:border-[#F97316] text-[10px] font-mono text-white cursor-pointer"
+                                            >
+                                              {slot}
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleSaveInlineTime(item, inlineTimeValue)}
+                                            className="flex-1 rounded bg-[#F97316] hover:bg-[#EA580C] px-1.5 py-0.5 text-[10px] font-semibold text-white cursor-pointer"
+                                          >
+                                            Salvar
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditingTimeItemKey(null)}
+                                            aria-label="Cancelar edição de horário"
+                                            className="p-0.5 text-zinc-300 hover:text-white cursor-pointer"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : timeStr ? (
                                       <button
                                         type="button"
-                                        role="menuitem"
-                                        onClick={() => handleCancelCallReturn(item)}
-                                        className="w-full px-3 py-2 text-left text-xs font-medium text-red-300 hover:bg-red-950/40 flex items-center gap-2 cursor-pointer"
+                                        onClick={() => {
+                                          setEditingTimeItemKey(key);
+                                          setInlineTimeValue(timeStr);
+                                        }}
+                                        title="Clique para alterar o horário"
+                                        className={`group/time inline-flex items-baseline gap-1 font-mono tabular-nums text-lg font-bold text-white leading-tight transition-colors cursor-pointer ${
+                                          isCallReturn ? 'hover:text-blue-300' : 'hover:text-[#F97316]'
+                                        }`}
                                       >
-                                        <XCircle className="h-3.5 w-3.5 text-red-400" />
-                                        <span>Cancelar Retorno</span>
+                                        <span>{timeStr}</span>
+                                        <Pencil className="h-2.5 w-2.5 opacity-0 group-hover/time:opacity-80 transition-opacity" />
                                       </button>
                                     ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          role="menuitem"
-                                          onClick={() => {
-                                            setOpenMenuItemKey(null);
-                                            setCancelAgendaReason('Cliente desmarcou');
-                                            setCancelAgendaTargetStatus('Interesse / Conversa');
-                                            setCancellingLead(lead);
-                                          }}
-                                          className="w-full px-3 py-2 text-left text-xs font-medium text-zinc-200 hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
-                                        >
-                                          <XCircle className="h-3.5 w-3.5 text-zinc-400" />
-                                          <span>Cancelar Reunião</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          role="menuitem"
-                                          onClick={() => handleNoShow(lead)}
-                                          className="w-full px-3 py-2 text-left text-xs font-medium text-red-300 hover:bg-red-950/40 flex items-center gap-2 cursor-pointer"
-                                        >
-                                          <XCircle className="h-3.5 w-3.5 text-red-400" />
-                                          <span>Marcar No-Show</span>
-                                        </button>
-                                      </>
+                                      <button
+                                        type="button"
+                                        data-testid={
+                                          isCallReturn
+                                            ? `agenda-call-set-time-${lead.id}`
+                                            : `agenda-set-time-${lead.id}`
+                                        }
+                                        onClick={() => {
+                                          setEditingTimeItemKey(key);
+                                          setInlineTimeValue(isCallReturn ? '09:00' : '14:00');
+                                        }}
+                                        className={`inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-700 bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-white transition-colors cursor-pointer whitespace-nowrap ${
+                                          isCallReturn
+                                            ? 'hover:border-blue-400 hover:text-blue-200'
+                                            : 'hover:border-[#F97316] hover:text-orange-200'
+                                        }`}
+                                      >
+                                        <Plus className="h-3 w-3" />
+                                        <span>Definir hora</span>
+                                      </button>
+                                    )}
+
+                                    {isCallReturn ? (
+                                      <span className="text-[11px] text-blue-300 flex items-center gap-1 whitespace-nowrap font-medium">
+                                        <Phone className="h-3 w-3 shrink-0" />
+                                        <span>Retorno</span>
+                                      </span>
+                                    ) : (
+                                      <span className="text-[11px] text-zinc-300 flex items-center gap-1 whitespace-nowrap">
+                                        <span aria-hidden="true">{formatChip.icon}</span>
+                                        <span>{formatChip.label}</span>
+                                      </span>
                                     )}
                                   </div>
-                                )}
-                              </div>
-                            </>
-                          )}
+
+                                  {/* Contexto do Lead */}
+                                  <div className="min-w-0 flex-1 flex flex-col justify-center gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectLead(lead)}
+                                        className={`font-display text-sm sm:text-base font-bold text-white transition-colors text-left truncate max-w-full cursor-pointer ${
+                                          isCallReturn ? 'hover:text-blue-300' : 'hover:text-[#F97316]'
+                                        }`}
+                                      >
+                                        {lead.companyName}
+                                      </button>
+
+                                      {isCallReturn ? (
+                                        <span className="inline-flex items-center gap-1 rounded border border-blue-500/40 bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-200 whitespace-nowrap">
+                                          📞 Ligação
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 rounded border border-orange-500/40 bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-orange-200 whitespace-nowrap">
+                                          📅 Reunião
+                                        </span>
+                                      )}
+
+                                      <span className="inline-flex items-center rounded border border-zinc-700 bg-[#111113] px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 whitespace-nowrap">
+                                        {lead.niche || 'Outro'}
+                                      </span>
+
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
+                                          isDelegated
+                                            ? 'border-sky-500/45 bg-sky-500/15 text-sky-200'
+                                            : 'border-zinc-700/80 bg-[#09090B] text-zinc-200'
+                                        }`}
+                                      >
+                                        <span>{getOwnerInitial(assignedPartner)}</span>
+                                        <span>Retorno atribuído: {assignedPartner}</span>
+                                      </span>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#E4E4E7] min-w-0">
+                                      <span className="text-white font-medium whitespace-nowrap">
+                                        👤 {lead.contactName?.trim() || 'Decisor não informado'}
+                                      </span>
+                                      {lead.phone && (
+                                        <>
+                                          <span className="text-zinc-500" aria-hidden="true">
+                                            •
+                                          </span>
+                                          <span className="font-mono tabular-nums text-white whitespace-nowrap">
+                                            📱 {lead.phone}
+                                          </span>
+                                        </>
+                                      )}
+                                      <span className="text-zinc-500" aria-hidden="true">
+                                        •
+                                      </span>
+                                      <span className="text-[#E4E4E7] truncate max-w-full" title={diagnosticSummary}>
+                                        🎯 {diagnosticSummary}
+                                      </span>
+                                    </div>
+
+                                    {isCallReturn ? (
+                                      note ? (
+                                        <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-blue-500/35 bg-blue-950/30 px-2 py-0.5 text-xs text-white">
+                                          <span aria-hidden="true">💬</span>
+                                          <span>{note}</span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-[11px] text-zinc-400 italic">
+                                          Sem lembrete curto — clique em Dossiê para detalhar.
+                                        </span>
+                                      )
+                                    ) : (
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          data-testid={`agenda-proto-toggle-${lead.id}`}
+                                          onClick={() => handleCyclePrototypeStatus(lead)}
+                                          title="Clique para alternar o status do modelo"
+                                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${protoMeta.className}`}
+                                        >
+                                          <span>{protoMeta.label}</span>
+                                        </button>
+
+                                        {isEditingProtoLink ? (
+                                          <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
+                                            <input
+                                              type="url"
+                                              value={inlineProtoLink}
+                                              onChange={(e) => setInlineProtoLink(e.target.value)}
+                                              placeholder="https://projeto.vercel.app"
+                                              aria-label={`URL do modelo para ${lead.companyName}`}
+                                              className="flex-1 min-w-[140px] rounded-md border border-zinc-700 bg-[#09090B] px-2 py-1 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => handleSaveInlineProtoLink(lead)}
+                                              className="rounded-md bg-[#F97316] hover:bg-[#EA580C] px-2 py-1 text-xs font-semibold text-white cursor-pointer"
+                                            >
+                                              Salvar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditingProtoLinkLeadId(null)}
+                                              aria-label="Cancelar link do modelo"
+                                              className="p-1 text-zinc-300 hover:text-white cursor-pointer"
+                                            >
+                                              <X className="h-3.5 w-3.5" />
+                                            </button>
+                                          </div>
+                                        ) : prototypeHref ? (
+                                          <div className="inline-flex items-center gap-1">
+                                            <a
+                                              href={prototypeHref}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 px-2 py-0.5 text-[11px] font-semibold text-sky-200 transition-colors whitespace-nowrap"
+                                            >
+                                              <Link2 className="h-3 w-3" />
+                                              <span>Abrir Modelo</span>
+                                            </a>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setEditingProtoLinkLeadId(lead.id);
+                                                setInlineProtoLink(lead.prototypeUrl || '');
+                                              }}
+                                              title="Editar link do modelo"
+                                              aria-label={`Editar link do modelo de ${lead.companyName}`}
+                                              className="p-1 rounded border border-zinc-800 bg-[#111113] text-zinc-300 hover:text-white hover:border-zinc-600 cursor-pointer"
+                                            >
+                                              <Pencil className="h-3 w-3" />
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            data-testid={`agenda-add-proto-link-${lead.id}`}
+                                            onClick={() => {
+                                              setEditingProtoLinkLeadId(lead.id);
+                                              setInlineProtoLink('');
+                                            }}
+                                            className="inline-flex items-center gap-1 rounded-md border border-dashed border-zinc-700 bg-[#111113] hover:border-zinc-500 hover:text-white px-2 py-0.5 text-[11px] font-medium text-zinc-300 transition-colors cursor-pointer whitespace-nowrap"
+                                          >
+                                            <Plus className="h-3 w-3" />
+                                            <span>Colar Link</span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Bottom Actions Bar */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+                                  {isRescheduling ? (
+                                    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-500/40 bg-[#09090B] p-1.5 w-full">
+                                      <input
+                                        type="date"
+                                        aria-label={isCallReturn ? 'Nova data do retorno' : 'Nova data da reunião'}
+                                        value={rescheduleDate}
+                                        onChange={(e) => setRescheduleDate(e.target.value)}
+                                        className="rounded border border-zinc-800 bg-[#111113] px-2 py-1 text-xs text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none"
+                                      />
+                                      <input
+                                        type="time"
+                                        aria-label={isCallReturn ? 'Novo horário do retorno' : 'Novo horário da reunião'}
+                                        value={rescheduleTime}
+                                        onChange={(e) => setRescheduleTime(e.target.value)}
+                                        className="rounded border border-zinc-800 bg-[#111113] px-2 py-1 text-xs text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleConfirmReschedule(item)}
+                                        aria-label="Confirmar reagendamento"
+                                        className="inline-flex items-center gap-1 rounded bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                                      >
+                                        <Check className="h-3.5 w-3.5" />
+                                        <span>Confirmar</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setReschedulingItemKey(null)}
+                                        aria-label="Cancelar reagendamento"
+                                        className="p-1 rounded text-zinc-300 hover:text-white cursor-pointer"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex flex-wrap items-center gap-1.5 w-full justify-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectLead(lead)}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-[#111113] hover:border-zinc-500 text-white px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        <FolderOpen className="h-3.5 w-3.5 text-zinc-300" />
+                                        <span>Dossiê</span>
+                                      </button>
+
+                                      {isCallReturn && telHref && (
+                                        <a
+                                          href={telHref}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 px-2.5 py-1.5 text-xs font-semibold text-blue-100 transition-colors whitespace-nowrap"
+                                        >
+                                          <Phone className="h-3.5 w-3.5 text-blue-300" />
+                                          <span>Ligar</span>
+                                        </a>
+                                      )}
+
+                                      {whatsappHref && (
+                                        <a
+                                          href={whatsappHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-100 transition-colors whitespace-nowrap"
+                                        >
+                                          <MessageCircle className="h-3.5 w-3.5 text-emerald-300" />
+                                          <span>WhatsApp</span>
+                                        </a>
+                                      )}
+
+                                      {!isCallReturn && meetingHref && (
+                                        <a
+                                          href={meetingHref}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                                        >
+                                          <Video className="h-3.5 w-3.5" />
+                                          <span>Entrar</span>
+                                        </a>
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        data-testid={
+                                          isCallReturn
+                                            ? `agenda-call-conclude-${lead.id}`
+                                            : `agenda-conclude-${lead.id}`
+                                        }
+                                        onClick={() =>
+                                          isCallReturn
+                                            ? handleConcludeCallReturn(item)
+                                            : handleConcludeMeeting(lead)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-xs font-semibold text-emerald-100 transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+                                        <span>Concluir</span>
+                                      </button>
+
+                                      <div
+                                        className="relative"
+                                        ref={isMenuOpen ? menuContainerRef : undefined}
+                                      >
+                                        <button
+                                          type="button"
+                                          data-testid={
+                                            isCallReturn
+                                              ? `agenda-call-more-actions-${lead.id}`
+                                              : `agenda-more-actions-${lead.id}`
+                                          }
+                                          aria-haspopup="menu"
+                                          aria-expanded={isMenuOpen}
+                                          aria-label={`Mais ações para ${lead.companyName}`}
+                                          title={
+                                            isCallReturn
+                                              ? 'Reagendar ou cancelar retorno'
+                                              : 'Reagendar, cancelar ou marcar No-Show'
+                                          }
+                                          onClick={() =>
+                                            setOpenMenuItemKey((prev) => (prev === key ? null : key))
+                                          }
+                                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-zinc-800 bg-[#111113] hover:border-zinc-600 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                                        >
+                                          <MoreVertical className="h-4 w-4" />
+                                        </button>
+
+                                        {isMenuOpen && (
+                                          <div
+                                            role="menu"
+                                            aria-label={`Opções para ${lead.companyName}`}
+                                            className="absolute right-0 mt-1.5 w-48 rounded-lg border border-zinc-700 bg-[#111113] shadow-xl py-1 z-30"
+                                          >
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => handleStartReschedule(item)}
+                                              className="w-full px-3 py-2 text-left text-xs font-medium text-white hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                            >
+                                              <CalendarClock className="h-3.5 w-3.5 text-amber-400" />
+                                              <span>
+                                                {isCallReturn ? 'Reagendar Retorno' : 'Reagendar'}
+                                              </span>
+                                            </button>
+
+                                            {isCallReturn ? (
+                                              <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleCancelCallReturn(item)}
+                                                className="w-full px-3 py-2 text-left text-xs font-medium text-red-300 hover:bg-red-950/40 flex items-center gap-2 cursor-pointer"
+                                              >
+                                                <XCircle className="h-3.5 w-3.5 text-red-400" />
+                                                <span>Cancelar Retorno</span>
+                                              </button>
+                                            ) : (
+                                              <>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => {
+                                                    setOpenMenuItemKey(null);
+                                                    setCancelAgendaReason('Cliente desmarcou');
+                                                    setCancelAgendaTargetStatus('Interesse / Conversa');
+                                                    setCancellingLead(lead);
+                                                  }}
+                                                  className="w-full px-3 py-2 text-left text-xs font-medium text-white hover:bg-zinc-800 flex items-center gap-2 cursor-pointer"
+                                                >
+                                                  <XCircle className="h-3.5 w-3.5 text-zinc-400" />
+                                                  <span>Cancelar Reunião</span>
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => handleNoShow(lead)}
+                                                  className="w-full px-3 py-2 text-left text-xs font-medium text-red-300 hover:bg-red-950/40 flex items-center gap-2 cursor-pointer"
+                                                >
+                                                  <XCircle className="h-3.5 w-3.5 text-red-400" />
+                                                  <span>Marcar No-Show</span>
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </article>
+                            );
+                          })}
                         </div>
-                      </article>
+                      </div>
                     );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+                  })
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
 
       {cancellingLead && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -1158,7 +1221,7 @@ export function AgendaView({
               <button
                 type="button"
                 onClick={() => setCancellingLead(null)}
-                className="text-zinc-400 hover:text-white cursor-pointer"
+                className="text-zinc-300 hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1166,13 +1229,13 @@ export function AgendaView({
 
             <div className="flex flex-col gap-3">
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-white mb-1">
                   Motivo do Cancelamento
                 </label>
                 <select
                   value={cancelAgendaReason}
                   onChange={(e) => setCancelAgendaReason(e.target.value)}
-                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
                 >
                   <option value="Cliente desmarcou">Cliente desmarcou</option>
                   <option value="Sem interesse">Sem interesse</option>
@@ -1182,13 +1245,13 @@ export function AgendaView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-white mb-1">
                   Mover Lead para a Etapa
                 </label>
                 <select
                   value={cancelAgendaTargetStatus}
                   onChange={(e) => setCancelAgendaTargetStatus(e.target.value as LeadStatus)}
-                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                  className="w-full rounded-md border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
                 >
                   <option value="Interesse / Conversa">Interesse / Conversa</option>
                   <option value="Perdido">Perdido</option>
@@ -1200,7 +1263,7 @@ export function AgendaView({
               <button
                 type="button"
                 onClick={() => setCancellingLead(null)}
-                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-300 hover:text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
               >
                 Voltar
               </button>

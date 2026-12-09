@@ -741,7 +741,7 @@ export function buildQuoteServiceLog(
     timestamp,
     author: author || quote.author || 'Cláudio',
     contactType: 'Pessoal',
-    targetStatus: 'Reunião / Proposta',
+    targetStatus: 'Proposta Enviada',
     scheduledBadge: `📄 Orçamento ${quote.code}`,
     content,
   };
