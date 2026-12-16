@@ -103,19 +103,19 @@ export const CONTRACT_STATUS_META: Record<
 > = {
   not_sent: {
     label: 'Não enviado',
-    badgeClass: 'border-zinc-700 bg-zinc-800/80 text-zinc-300',
+    badgeClass: 'border-slate-300 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300',
   },
   awaiting_acceptance: {
     label: 'Aguardando Aceite',
-    badgeClass: 'border-amber-500/40 bg-amber-500/15 text-amber-200',
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200',
   },
   contract_generated: {
     label: 'Contrato Gerado / Aguardando Assinatura',
-    badgeClass: 'border-sky-500/40 bg-sky-500/15 text-sky-200',
+    badgeClass: 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200',
   },
   signed: {
     label: '✅ Contrato Assinado',
-    badgeClass: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
+    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200',
   },
 };
 

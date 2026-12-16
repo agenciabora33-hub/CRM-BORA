@@ -15,6 +15,7 @@ import { TableView } from './components/TableView';
 import { ToastContainer } from './components/ToastContainer';
 import { useCrmStore } from './hooks/useCrmStore';
 import { useQuotesStore } from './hooks/useQuotesStore';
+import { useTheme } from './hooks/useTheme';
 import { AppView, Lead, LeadStatus, QuoteProposal, ServiceLog } from './types/crm';
 import {
   loadSoundMutedPreference,
@@ -106,6 +107,7 @@ export default function App() {
   const [callReturnDueOnly, setCallReturnDueOnly] = useState(false);
   const [prototypeQueueOnly, setPrototypeQueueOnly] = useState(false);
   const [isSoundMuted, setIsSoundMuted] = useState<boolean>(loadSoundMutedPreference);
+  const { theme, toggleTheme } = useTheme();
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null;
 
@@ -292,11 +294,13 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col overflow-x-hidden">
+    <div className="min-h-screen bg-[#F4F5F7] dark:bg-[#070709] text-slate-900 dark:text-zinc-100 flex flex-col overflow-x-hidden transition-colors duration-200">
       <Header
         activeView={activeView}
         onChangeView={setActiveView}
         settings={settings}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         isConnected={isConnected}
         isSyncing={isSyncing}
         isSavingToSheets={isSavingToSheets}
@@ -406,6 +410,7 @@ export default function App() {
           <DashboardView
             leads={leads}
             teamMembers={settings.teamMembers}
+            theme={theme}
             onSelectLead={handleSelectLead}
           />
         )}

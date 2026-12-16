@@ -171,18 +171,18 @@ export function LeadProposalContractCard({
   };
 
   const inputClass =
-    'w-full rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
-  const labelClass = 'block text-xs font-semibold text-white mb-1 truncate';
+    'w-full rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
+  const labelClass = 'block text-xs font-semibold text-slate-800 dark:text-white mb-1 truncate';
 
   return (
     <div
       data-testid="lead-proposal-contract-card"
-      className="rounded-xl border border-[#2E2E38] bg-[#15151B] p-4 flex flex-col gap-3.5 shrink-0"
+      className="rounded-xl border border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] shadow-xs dark:shadow-none p-4 flex flex-col gap-3.5 shrink-0 transition-colors"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <FileSignature className="h-4 w-4 text-[#F97316] shrink-0" />
-          <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+          <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
             Proposta Comercial & Contrato (Autentique)
           </h3>
         </div>
@@ -209,34 +209,34 @@ export function LeadProposalContractCard({
                 onClick={() => handleSelectOfficialPlan(plan)}
                 className={`text-left rounded-lg border p-2.5 transition-colors cursor-pointer flex flex-col justify-between gap-1.5 ${
                   isSelected
-                    ? 'border-[#F97316] bg-orange-500/15 text-white'
-                    : 'border-[#2E2E38] bg-[#0D0D12] text-white hover:border-zinc-500'
+                    ? 'border-[#F97316] bg-orange-50 dark:bg-orange-500/15 text-slate-900 dark:text-white'
+                    : 'border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] text-slate-900 dark:text-white hover:border-slate-400 dark:hover:border-zinc-500'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                       {plan.optionLabel}
                     </span>
-                    <span className="text-[10px] font-medium text-[#E4E4E7] truncate">
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-[#E4E4E7] truncate">
                       {plan.badge}
                     </span>
                   </div>
-                  <div className="text-xs font-bold text-white leading-tight mt-0.5">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white leading-tight mt-0.5">
                     {plan.shortName}
                   </div>
-                  <div className="text-[11px] text-[#E4E4E7] leading-snug line-clamp-2 mt-0.5">
+                  <div className="text-[11px] text-slate-600 dark:text-[#E4E4E7] leading-snug line-clamp-2 mt-0.5">
                     {plan.title}
                   </div>
                 </div>
-                <div className="pt-1.5 border-t border-[#2E2E38] font-mono tabular-nums text-[11px]">
-                  <div className="font-bold text-white">
+                <div className="pt-1.5 border-t border-slate-200 dark:border-[#2E2E38] font-mono tabular-nums text-[11px]">
+                  <div className="font-bold text-slate-900 dark:text-white">
                     {formatCurrencyBRL(plan.setupValue)}
                   </div>
-                  <div className="text-[10px] text-orange-300">
+                  <div className="text-[10px] text-orange-600 dark:text-orange-300">
                     2x de {formatCurrencyBRL(split.entry50)}
                   </div>
-                  <div className="text-[11px] font-semibold text-emerald-400">
+                  <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                     + {formatCurrencyBRL(plan.monthlyFee)}/mês
                   </div>
                 </div>
@@ -257,17 +257,17 @@ export function LeadProposalContractCard({
                 key={scope}
                 className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors select-none ${
                   checked
-                    ? 'border-[#F97316]/60 bg-orange-500/10 text-white'
-                    : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:border-zinc-500'
+                    ? 'border-[#F97316]/60 bg-orange-50 dark:bg-orange-500/10 text-slate-900 dark:text-white'
+                    : 'border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] text-slate-600 dark:text-[#E4E4E7] hover:border-slate-400 dark:hover:border-zinc-500'
                 }`}
               >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={() => handleToggleScope(scope)}
-                  className="mt-0.5 h-3.5 w-3.5 rounded border-[#2E2E38] bg-[#070709] accent-[#F97316] shrink-0 cursor-pointer"
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#070709] accent-[#F97316] shrink-0 cursor-pointer"
                 />
-                <span className="leading-snug text-white">{scope}</span>
+                <span className="leading-snug text-slate-800 dark:text-white">{scope}</span>
               </label>
             );
           })}
@@ -310,7 +310,7 @@ export function LeadProposalContractCard({
           />
           <p
             data-testid="proposal-installments-summary"
-            className="mt-1 text-[11px] font-mono tabular-nums text-orange-300 leading-snug"
+            className="mt-1 text-[11px] font-mono tabular-nums text-orange-600 dark:text-orange-300 leading-snug"
           >
             2x de {formatCurrencyBRL(installments.entry50)} — 50% aprovação / 50% entrega
           </p>
@@ -333,7 +333,7 @@ export function LeadProposalContractCard({
             }
             className={`${inputClass} font-mono tabular-nums`}
           />
-          <p className="mt-1 text-[11px] text-[#E4E4E7]">
+          <p className="mt-1 text-[11px] text-slate-600 dark:text-[#E4E4E7]">
             {monthlyFee > 0
               ? `Recorrência mensal de ${formatCurrencyBRL(monthlyFee)}/mês (dia 05)`
               : 'Sem plano recorrente contratado inicialmente'}
@@ -344,7 +344,7 @@ export function LeadProposalContractCard({
       {pdfError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs text-red-200"
+          className="rounded-lg border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-500/15 px-3 py-2 text-xs text-red-700 dark:text-red-200"
         >
           {pdfError}
         </div>
@@ -375,9 +375,13 @@ export function LeadProposalContractCard({
             void handleCopyProposalLink();
           }}
           data-testid="copy-proposal-link-btn"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-orange-500 px-3 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-orange-500 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-white transition-colors cursor-pointer whitespace-nowrap"
         >
-          {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Link2 className="h-3.5 w-3.5" />}
+          {copiedLink ? (
+            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          ) : (
+            <Link2 className="h-3.5 w-3.5" />
+          )}
           <span>
             {copiedLink ? 'Link Copiado!' : 'Copiar Link da Proposta Pública'}
           </span>
@@ -400,7 +404,7 @@ export function LeadProposalContractCard({
             type="button"
             disabled
             title="Cadastre um telefone válido no lead para enviar a proposta pelo WhatsApp"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs font-medium text-[#E4E4E7] opacity-60 cursor-not-allowed whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-3 py-2 text-xs font-medium text-slate-500 dark:text-[#E4E4E7] opacity-60 cursor-not-allowed whitespace-nowrap"
           >
             <MessageCircle className="h-3.5 w-3.5" />
             <span>WhatsApp (sem telefone)</span>
@@ -411,7 +415,7 @@ export function LeadProposalContractCard({
           href={publicUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 px-2.5 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 px-2.5 py-2 text-xs font-medium text-slate-800 dark:text-white transition-colors whitespace-nowrap"
         >
           <ExternalLink className="h-3.5 w-3.5" />
           <span>Abrir Proposta</span>
@@ -422,7 +426,7 @@ export function LeadProposalContractCard({
             type="button"
             onClick={() => onGenerateQuote(draft)}
             data-testid="open-quotes-editor-btn"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap"
           >
             <FileText className="h-3.5 w-3.5" />
             <span>Editor Completo</span>
@@ -431,22 +435,22 @@ export function LeadProposalContractCard({
       </div>
 
       {/* Contract Status & Autentique Link Panel */}
-      <div className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-3 flex flex-col gap-2">
+      <div className="rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-3 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-white">Status Autentique:</span>
+            <span className="font-semibold text-slate-900 dark:text-white">Status Autentique:</span>
             <select
               aria-label="Status do contrato"
               value={contractStatus}
               onChange={(e) =>
                 onUpdateDraft({ contractStatus: e.target.value as ContractStatus })
               }
-              className="rounded-md border border-[#2E2E38] bg-[#15151B] px-2.5 py-1 text-xs font-medium text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
+              className="rounded-md border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-1 text-xs font-medium text-slate-900 dark:text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
             >
-              <option value="not_sent">Não enviado</option>
-              <option value="awaiting_acceptance">Aguardando Aceite</option>
-              <option value="contract_generated">Contrato Gerado / Aguardando Assinatura</option>
-              <option value="signed">✅ Contrato Assinado</option>
+              <option value="not_sent" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Não enviado</option>
+              <option value="awaiting_acceptance" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Aguardando Aceite</option>
+              <option value="contract_generated" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Contrato Gerado / Aguardando Assinatura</option>
+              <option value="signed" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">✅ Contrato Assinado</option>
             </select>
           </div>
 
@@ -457,9 +461,9 @@ export function LeadProposalContractCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="autentique-contract-link-btn"
-                className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 px-2.5 py-1 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 dark:border-sky-500/50 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 px-2.5 py-1 text-xs font-semibold text-sky-800 dark:text-white transition-colors whitespace-nowrap"
               >
-                <ExternalLink className="h-3.5 w-3.5 text-sky-300" />
+                <ExternalLink className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" />
                 <span>Ver / Assinar Contrato no Autentique</span>
               </a>
               <button
@@ -471,10 +475,10 @@ export function LeadProposalContractCard({
                 }}
                 title="Copiar link do contrato no Autentique"
                 aria-label="Copiar link do contrato"
-                className="p-1.5 rounded-md border border-[#2E2E38] bg-[#15151B] hover:border-zinc-500 text-white cursor-pointer"
+                className="p-1.5 rounded-md border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] hover:border-slate-400 dark:hover:border-zinc-500 text-slate-700 dark:text-white cursor-pointer"
               >
                 {copiedContract ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -484,19 +488,19 @@ export function LeadProposalContractCard({
         </div>
 
         {(draft.clientLegalName || draft.clientTaxId || draft.clientEmail) && (
-          <div className="border-t border-[#2E2E38] pt-2 text-[11px] text-[#E4E4E7] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          <div className="border-t border-slate-200 dark:border-[#2E2E38] pt-2 text-[11px] text-slate-600 dark:text-[#E4E4E7] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             <span className="truncate">
-              <strong className="text-white">Contratante:</strong> {draft.clientLegalName || '—'}
+              <strong className="text-slate-900 dark:text-white">Contratante:</strong> {draft.clientLegalName || '—'}
             </span>
             <span className="truncate font-mono tabular-nums">
-              <strong className="text-white font-sans">CPF/CNPJ:</strong>{' '}
+              <strong className="text-slate-900 dark:text-white font-sans">CPF/CNPJ:</strong>{' '}
               {draft.clientTaxId || '—'}
             </span>
             <span className="truncate">
-              <strong className="text-white">E-mail:</strong> {draft.clientEmail || '—'}
+              <strong className="text-slate-900 dark:text-white">E-mail:</strong> {draft.clientEmail || '—'}
             </span>
             <span className="truncate">
-              <strong className="text-white">Endereço:</strong> {draft.clientAddress || '—'}
+              <strong className="text-slate-900 dark:text-white">Endereço:</strong> {draft.clientAddress || '—'}
             </span>
           </div>
         )}

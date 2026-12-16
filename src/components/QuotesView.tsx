@@ -68,10 +68,14 @@ interface QuotesViewProps {
 }
 
 const STATUS_BADGE_CLASSES: Record<QuoteStatus, string> = {
-  Rascunho: 'border-zinc-700 bg-zinc-800/80 text-zinc-200',
-  Enviado: 'border-sky-500/40 bg-sky-500/15 text-sky-200',
-  Aprovado: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200',
-  Recusado: 'border-red-500/40 bg-red-500/15 text-red-200',
+  Rascunho:
+    'border-slate-300 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-200',
+  Enviado:
+    'border-sky-200 dark:border-sky-500/40 bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-200',
+  Aprovado:
+    'border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
+  Recusado:
+    'border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-200',
 };
 
 export function QuotesView({
@@ -369,15 +373,15 @@ export function QuotesView({
   const activePartner = resolvePartnerContact(draft.author);
 
   const inputClass =
-    'w-full rounded-md border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
-  const labelClass = 'block text-[11px] font-medium text-zinc-300 mb-1';
+    'w-full rounded-md border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] px-2.5 py-1.5 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none';
+  const labelClass = 'block text-[11px] font-medium text-slate-700 dark:text-zinc-300 mb-1';
 
   return (
     <section aria-label="Gerador de Orçamentos e Propostas PDF" className="flex flex-col gap-3">
       {/* Top Action Toolbar */}
-      <div className="rounded-xl border border-zinc-800 bg-[#111114] px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none px-3.5 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <div className="h-9 px-2 py-1 rounded-lg bg-black border border-zinc-800 flex items-center justify-center shrink-0">
+          <div className="h-9 px-2 py-1 rounded-lg bg-zinc-950 dark:bg-black border border-slate-300 dark:border-zinc-800 flex items-center justify-center shrink-0">
             {!logoFailed ? (
               <img
                 src={resolvedLogoUrl}
@@ -392,10 +396,10 @@ export function QuotesView({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+              <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                 Orçamentos & Propostas PDF
               </h1>
-              <span className="font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded bg-[#09090B] border border-zinc-800 text-zinc-200">
+              <span className="font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-[#09090B] border border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-200">
                 {draft.code}
               </span>
               <select
@@ -411,13 +415,13 @@ export function QuotesView({
                 className={`text-[11px] font-semibold rounded-md border px-2 py-0.5 cursor-pointer focus:outline-none ${STATUS_BADGE_CLASSES[draft.status]}`}
               >
                 {QUOTE_STATUSES.map((st) => (
-                  <option key={st} value={st} className="bg-[#18181B] text-zinc-100">
+                  <option key={st} value={st} className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">
                     {st}
                   </option>
                 ))}
               </select>
             </div>
-            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
               {companyName || 'Bora Digital Strategy'} · Editor ao vivo + Exportação A4 + Registro automático no CRM
             </p>
           </div>
@@ -429,8 +433,8 @@ export function QuotesView({
             onClick={() => setIsRecentOpen((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               isRecentOpen
-                ? 'border-orange-500 bg-orange-500/15 text-orange-200'
-                : 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800'
+                ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-200'
+                : 'border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#18181B] text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800'
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5 text-[#F97316]" />
@@ -440,18 +444,18 @@ export function QuotesView({
           <button
             type="button"
             onClick={handleCreateBlank}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <FilePlus2 className="h-3.5 w-3.5 text-zinc-400" />
+            <FilePlus2 className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400" />
             <span>Novo</span>
           </button>
 
           <button
             type="button"
             onClick={handleSaveDraft}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Save className="h-3.5 w-3.5 text-zinc-400" />
+            <Save className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400" />
             <span>Salvar</span>
           </button>
 
@@ -461,9 +465,9 @@ export function QuotesView({
               void handleCopyDirectLink();
             }}
             title="Copiar link direto para o módulo de Orçamentos"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 bg-[#18181B] hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Link2 className="h-3.5 w-3.5 text-zinc-400" />
+            <Link2 className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400" />
             <span>Copiar Link</span>
           </button>
 
@@ -473,9 +477,9 @@ export function QuotesView({
               target="_blank"
               rel="noopener noreferrer"
               data-testid="quote-whatsapp-btn"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 text-xs font-semibold text-emerald-200 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 text-xs font-semibold text-emerald-700 dark:text-emerald-200 transition-colors whitespace-nowrap"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+              <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Enviar Resumo no WhatsApp</span>
             </a>
           ) : (
@@ -483,7 +487,7 @@ export function QuotesView({
               type="button"
               disabled
               title="Preencha o WhatsApp do cliente para habilitar o envio"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-zinc-800 bg-[#18181B] text-xs font-medium text-zinc-500 cursor-not-allowed whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#18181B] text-xs font-medium text-slate-400 dark:text-zinc-500 cursor-not-allowed whitespace-nowrap"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>Enviar Resumo no WhatsApp</span>
@@ -509,11 +513,11 @@ export function QuotesView({
       {isRecentOpen && (
         <div
           data-testid="recent-quotes-panel"
-          className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-3"
+          className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">
                 Orçamentos Gerados Recentemente
               </span>
               <div className="flex flex-wrap gap-1">
@@ -524,8 +528,8 @@ export function QuotesView({
                     onClick={() => setRecentStatusFilter(statusOpt)}
                     className={`px-2 py-0.5 rounded text-[11px] font-medium border cursor-pointer ${
                       recentStatusFilter === statusOpt
-                        ? 'border-orange-500 bg-orange-500/20 text-orange-200'
-                        : 'border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200'
+                        ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/20 text-orange-700 dark:text-orange-200'
+                        : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
                     }`}
                   >
                     {statusOpt === 'all' ? 'Todos' : statusOpt}
@@ -536,20 +540,20 @@ export function QuotesView({
 
             <div className="flex items-center gap-2">
               <div className="relative">
-                <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={recentSearch}
                   onChange={(e) => setRecentSearch(e.target.value)}
                   placeholder="Buscar por código ou cliente..."
-                  className="rounded-md border border-zinc-800 bg-[#09090B] pl-8 pr-2.5 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none w-56"
+                  className="rounded-md border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] pl-8 pr-2.5 py-1 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-orange-500 focus:outline-none w-56"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setIsRecentOpen(false)}
                 aria-label="Fechar orçamentos recentes"
-                className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+                className="p-1 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -557,7 +561,7 @@ export function QuotesView({
           </div>
 
           {filteredRecentQuotes.length === 0 ? (
-            <div className="py-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-lg">
+            <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-500 border border-dashed border-slate-300 dark:border-zinc-800 rounded-lg">
               Nenhum orçamento salvo ainda nesta visualização. Gere um PDF ou clique em Salvar para manter o histórico aqui.
             </div>
           ) : (
@@ -572,14 +576,14 @@ export function QuotesView({
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-lg border p-3 flex flex-col gap-2 bg-[#09090B] ${
-                      isCurrent ? 'border-orange-500/60' : 'border-zinc-800'
+                    className={`rounded-lg border p-3 flex flex-col gap-2 bg-slate-50 dark:bg-[#09090B] ${
+                      isCurrent ? 'border-orange-500/60' : 'border-slate-200 dark:border-zinc-800'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-bold text-orange-400">
+                          <span className="font-mono text-[11px] font-bold text-orange-600 dark:text-orange-400">
                             {item.code}
                           </span>
                           <span
@@ -588,27 +592,27 @@ export function QuotesView({
                             {item.status}
                           </span>
                         </div>
-                        <div className="text-xs font-bold text-zinc-100 truncate mt-1">
+                        <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate mt-1">
                           {item.clientCompany || 'Cliente sem nome'}
                         </div>
-                        <div className="text-[11px] text-zinc-400 truncate">
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                           Emissão {formatDateBR(item.issueDate)}
                           {item.clientContact ? ` · ${item.clientContact}` : ''}
                         </div>
                       </div>
                       <div className="text-right shrink-0 font-mono tabular-nums text-[11px]">
-                        <div className="font-bold text-zinc-100">
+                        <div className="font-bold text-slate-900 dark:text-zinc-100">
                           {formatCurrencyBRL(qTotals.setupTotal)}
                         </div>
                         {qTotals.monthlyTotal > 0 && (
-                          <div className="text-emerald-400">
+                          <div className="text-emerald-700 dark:text-emerald-400">
                             +{formatCurrencyBRL(qTotals.monthlyTotal)}/mês
                           </div>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/80">
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-zinc-800/80">
                       <select
                         aria-label={`Alterar status ${item.code}`}
                         value={item.status}
@@ -619,10 +623,10 @@ export function QuotesView({
                             updateDraft({ status: nextStatus });
                           }
                         }}
-                        className="rounded border border-zinc-800 bg-[#18181B] px-1.5 py-0.5 text-[11px] text-zinc-200 cursor-pointer"
+                        className="rounded border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] px-1.5 py-0.5 text-[11px] text-slate-800 dark:text-zinc-200 cursor-pointer"
                       >
                         {QUOTE_STATUSES.map((st) => (
-                          <option key={st} value={st}>
+                          <option key={st} value={st} className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">
                             {st}
                           </option>
                         ))}
@@ -635,7 +639,7 @@ export function QuotesView({
                             setDraft(item);
                             setIsRecentOpen(false);
                           }}
-                          className="px-2 py-1 rounded bg-[#18181B] hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-100 cursor-pointer"
+                          className="px-2 py-1 rounded bg-white dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-zinc-700 text-[11px] font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer"
                         >
                           Abrir
                         </button>
@@ -644,7 +648,7 @@ export function QuotesView({
                           onClick={() => handleDuplicateQuote(item)}
                           title="Duplicar orçamento"
                           aria-label={`Duplicar ${item.code}`}
-                          className="p-1 rounded bg-[#18181B] hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
+                          className="p-1 rounded bg-white dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
                         >
                           <Copy className="h-3 w-3" />
                         </button>
@@ -653,7 +657,7 @@ export function QuotesView({
                           onClick={() => onDeleteQuote(item.id)}
                           title="Excluir orçamento"
                           aria-label={`Excluir ${item.code}`}
-                          className="p-1 rounded bg-[#18181B] hover:bg-red-500/20 border border-zinc-800 text-zinc-400 hover:text-red-300 cursor-pointer"
+                          className="p-1 rounded bg-white dark:bg-[#18181B] hover:bg-red-50 dark:hover:bg-red-500/20 border border-slate-300 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-300 cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -668,12 +672,14 @@ export function QuotesView({
       )}
 
       {/* Mobile Tab Switcher */}
-      <div className="flex lg:hidden items-center gap-1 rounded-lg border border-zinc-800 bg-[#111114] p-1">
+      <div className="flex lg:hidden items-center gap-1 rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1">
         <button
           type="button"
           onClick={() => setMobileTab('editor')}
           className={`flex-1 py-2 rounded-md text-xs font-semibold cursor-pointer ${
-            mobileTab === 'editor' ? 'bg-[#18181B] text-white' : 'text-zinc-400'
+            mobileTab === 'editor'
+              ? 'bg-[#F97316] dark:bg-[#18181B] text-white'
+              : 'text-slate-600 dark:text-zinc-400'
           }`}
         >
           Editar Proposta
@@ -682,7 +688,9 @@ export function QuotesView({
           type="button"
           onClick={() => setMobileTab('preview')}
           className={`flex-1 py-2 rounded-md text-xs font-semibold cursor-pointer ${
-            mobileTab === 'preview' ? 'bg-[#18181B] text-white' : 'text-zinc-400'
+            mobileTab === 'preview'
+              ? 'bg-[#F97316] dark:bg-[#18181B] text-white'
+              : 'text-slate-600 dark:text-zinc-400'
           }`}
         >
           Pré-visualização A4
@@ -698,11 +706,11 @@ export function QuotesView({
           }`}
         >
           {/* CRM Lead Binding */}
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-2.5">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-2.5 transition-colors">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Link2 className="h-4 w-4 text-[#F97316] shrink-0" />
-                <span className="text-xs font-bold uppercase tracking-wider text-zinc-200 truncate">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200 truncate">
                   Vínculo com Lead do CRM
                 </span>
               </div>
@@ -711,7 +719,7 @@ export function QuotesView({
                   <button
                     type="button"
                     onClick={() => onOpenLead(linkedLead)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-400 hover:text-orange-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 cursor-pointer"
                   >
                     <ExternalLink className="h-3 w-3" />
                     <span>Ver Lead</span>
@@ -719,7 +727,7 @@ export function QuotesView({
                   <button
                     type="button"
                     onClick={() => updateDraft({ leadId: null })}
-                    className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-red-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-300 cursor-pointer"
                   >
                     <Unlink className="h-3 w-3" />
                     <span>Desvincular</span>
@@ -729,7 +737,7 @@ export function QuotesView({
                 <button
                   type="button"
                   onClick={() => setIsLeadPickerOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-md border border-orange-500/40 bg-orange-500/15 hover:bg-orange-500/25 px-2.5 py-1 text-[11px] font-semibold text-orange-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:text-orange-200 cursor-pointer"
                 >
                   <Link2 className="h-3 w-3" />
                   <span>Vincular a um Lead do CRM</span>
@@ -738,29 +746,29 @@ export function QuotesView({
             </div>
 
             {linkedLead && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <div className="rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
-                  <div className="font-semibold text-emerald-200 truncate flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                  <div className="font-semibold text-emerald-800 dark:text-emerald-200 truncate flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{linkedLead.companyName}</span>
                   </div>
-                  <div className="text-[11px] text-zinc-300 truncate">
-                    Etapa atual: <strong className="text-white">{linkedLead.status}</strong> · Ao baixar PDF, registra histórico e valor automaticamente.
+                  <div className="text-[11px] text-slate-600 dark:text-zinc-300 truncate">
+                    Etapa atual: <strong className="text-slate-900 dark:text-white">{linkedLead.status}</strong> · Ao baixar PDF, registra histórico e valor automaticamente.
                   </div>
                 </div>
               </div>
             )}
 
             {isLeadPickerOpen && (
-              <div className="rounded-lg border border-zinc-800 bg-[#09090B] p-2.5 flex flex-col gap-2">
+              <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] p-2.5 flex flex-col gap-2">
                 <div className="relative">
-                  <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={leadSearch}
                     onChange={(e) => setLeadSearch(e.target.value)}
                     placeholder="Buscar empresa, decisor ou nicho..."
-                    className="w-full rounded-md border border-zinc-800 bg-[#111114] pl-8 pr-2.5 py-1.5 text-xs text-zinc-100 focus:border-orange-500 focus:outline-none"
+                    className="w-full rounded-md border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#111114] pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-zinc-100 focus:border-orange-500 focus:outline-none"
                   />
                 </div>
                 <div className="max-h-44 overflow-y-auto modal-scroll flex flex-col gap-1">
@@ -769,21 +777,21 @@ export function QuotesView({
                       key={l.id}
                       type="button"
                       onClick={() => handleLinkLead(l)}
-                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-zinc-800/80 flex items-center justify-between gap-2 text-xs cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-slate-200/70 dark:hover:bg-zinc-800/80 flex items-center justify-between gap-2 text-xs cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-zinc-100 truncate">{l.companyName}</div>
-                        <div className="text-[11px] text-zinc-400 truncate">
+                        <div className="font-semibold text-slate-900 dark:text-zinc-100 truncate">{l.companyName}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
                           {l.contactName || 'Sem decisor'} · {l.niche}
                         </div>
                       </div>
-                      <span className="text-[10px] font-medium text-orange-300 shrink-0">
+                      <span className="text-[10px] font-medium text-orange-600 dark:text-orange-300 shrink-0">
                         {l.status}
                       </span>
                     </button>
                   ))}
                   {filteredLeads.length === 0 && (
-                    <p className="text-[11px] text-zinc-500 py-3 text-center">
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-500 py-3 text-center">
                       Nenhum lead encontrado.
                     </p>
                   )}
@@ -793,8 +801,8 @@ export function QuotesView({
           </div>
 
           {/* Proposal Header & Client Metadata */}
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-3 transition-colors">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">
               Cabeçalho & Dados do Prospect
             </span>
 
@@ -861,10 +869,10 @@ export function QuotesView({
                   onChange={(e) => updateDraft({ author: e.target.value })}
                   className={`${inputClass} cursor-pointer`}
                 >
-                  <option value={BORA_PARTNERS.claudio.displayName}>
+                  <option value={BORA_PARTNERS.claudio.displayName} className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">
                     {BORA_PARTNERS.claudio.displayName} — {BORA_PARTNERS.claudio.phoneDisplay}
                   </option>
-                  <option value={BORA_PARTNERS.elizandra.displayName}>
+                  <option value={BORA_PARTNERS.elizandra.displayName} className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">
                     {BORA_PARTNERS.elizandra.displayName} — {BORA_PARTNERS.elizandra.phoneDisplay}
                   </option>
                 </select>
@@ -887,8 +895,8 @@ export function QuotesView({
                       onClick={() => updateDraft({ validityPreset: opt.value })}
                       className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer ${
                         draft.validityPreset === opt.value
-                          ? 'border-orange-500 bg-orange-500/20 text-orange-200'
-                          : 'border-zinc-800 bg-[#09090B] text-zinc-400 hover:text-zinc-200'
+                          ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/20 text-orange-700 dark:text-orange-200'
+                          : 'border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
                       }`}
                     >
                       {opt.label}
@@ -991,16 +999,16 @@ export function QuotesView({
           </div>
 
           {/* Dynamic Service Items Builder */}
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-3">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-3 transition-colors">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">
                 Serviços, Pacotes & Escopo ({draft.items.length})
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setIsCatalogOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-md border border-orange-500/40 bg-orange-500/15 hover:bg-orange-500/25 px-2.5 py-1 text-[11px] font-semibold text-orange-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/15 hover:bg-orange-100 dark:hover:bg-orange-500/25 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:text-orange-200 cursor-pointer"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>+ Adicionar do Catálogo Bora</span>
@@ -1008,7 +1016,7 @@ export function QuotesView({
                 <button
                   type="button"
                   onClick={handleAddBlankItem}
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-[#18181B] hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-[#18181B] hover:bg-slate-100 dark:hover:bg-zinc-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
                 >
                   <Plus className="h-3 w-3" />
                   <span>+ Item em Branco</span>
@@ -1018,7 +1026,7 @@ export function QuotesView({
 
             {/* 1-Click Official Plans Bar */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-400">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                 Planos Oficiais Bora (1 clique para aplicar)
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -1032,19 +1040,19 @@ export function QuotesView({
                       onClick={() => handleApplyOfficialPlan(plan)}
                       className={`text-left rounded-lg border p-2 transition-colors cursor-pointer ${
                         isActive
-                          ? 'border-orange-500 bg-orange-500/15 text-white'
-                          : 'border-zinc-800 bg-[#09090B] text-zinc-300 hover:border-zinc-700 hover:bg-[#18181B]'
+                          ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/15 text-slate-900 dark:text-white'
+                          : 'border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] text-slate-700 dark:text-zinc-300 hover:border-slate-400 dark:hover:border-zinc-700 hover:bg-slate-100 dark:hover:bg-[#18181B]'
                       }`}
                     >
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                         {plan.optionLabel}
                       </div>
-                      <div className="text-xs font-bold text-zinc-100 leading-tight mt-0.5">
+                      <div className="text-xs font-bold text-slate-900 dark:text-zinc-100 leading-tight mt-0.5">
                         {plan.shortName}
                       </div>
-                      <div className="mt-1 font-mono tabular-nums text-[11px] text-zinc-200">
+                      <div className="mt-1 font-mono tabular-nums text-[11px] text-slate-700 dark:text-zinc-200">
                         {formatCurrencyBRL(plan.setupValue)}{' '}
-                        <span className="text-emerald-400">
+                        <span className="text-emerald-700 dark:text-emerald-400">
                           +{formatCurrencyBRL(plan.monthlyFee)}/m
                         </span>
                       </div>
@@ -1057,17 +1065,17 @@ export function QuotesView({
             {isCatalogOpen && (
               <div
                 data-testid="bora-catalog-picker"
-                className="rounded-lg border border-orange-500/35 bg-[#09090B] p-2.5 flex flex-col gap-2"
+                className="rounded-lg border border-orange-300 dark:border-orange-500/35 bg-orange-50/40 dark:bg-[#09090B] p-2.5 flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-orange-300 uppercase tracking-wider">
+                  <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300 uppercase tracking-wider">
                     Catálogo Oficial Bora Digital Strategy
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsCatalogOpen(false)}
                     aria-label="Fechar catálogo"
-                    className="text-zinc-400 hover:text-white cursor-pointer"
+                    className="text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1078,13 +1086,13 @@ export function QuotesView({
                       key={entry.id}
                       type="button"
                       onClick={() => handleAddCatalogEntry(entry.id)}
-                      className="w-full text-left rounded-md border border-zinc-800 bg-[#111114] hover:border-orange-500/50 hover:bg-[#18181B] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                      className="w-full text-left rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] hover:border-orange-500/50 hover:bg-slate-50 dark:hover:bg-[#18181B] px-2.5 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-zinc-100 truncate">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate">
                           {entry.name}
                         </div>
-                        <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                           {entry.category === 'combo'
                             ? 'Combo (Setup + Mensal)'
                             : entry.category === 'avulso'
@@ -1092,7 +1100,7 @@ export function QuotesView({
                               : 'Recorrência Mensal'}
                         </div>
                       </div>
-                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-400 shrink-0">
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                         {entry.summaryPrice}
                       </span>
                     </button>
@@ -1105,10 +1113,10 @@ export function QuotesView({
               {draft.items.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="rounded-lg border border-zinc-800 bg-[#09090B] p-3 flex flex-col gap-2"
+                  className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] p-3 flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold text-zinc-400">
+                    <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-zinc-400">
                       Item #{idx + 1}
                     </span>
                     <div className="flex items-center gap-1">
@@ -1117,7 +1125,7 @@ export function QuotesView({
                         onClick={() => handleMoveItem(idx, -1)}
                         disabled={idx === 0}
                         aria-label={`Mover item ${idx + 1} para cima`}
-                        className="p-1 rounded border border-zinc-800 bg-[#18181B] text-zinc-300 disabled:opacity-35 cursor-pointer"
+                        className="p-1 rounded border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] text-slate-600 dark:text-zinc-300 disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowUp className="h-3 w-3" />
                       </button>
@@ -1126,7 +1134,7 @@ export function QuotesView({
                         onClick={() => handleMoveItem(idx, 1)}
                         disabled={idx === draft.items.length - 1}
                         aria-label={`Mover item ${idx + 1} para baixo`}
-                        className="p-1 rounded border border-zinc-800 bg-[#18181B] text-zinc-300 disabled:opacity-35 cursor-pointer"
+                        className="p-1 rounded border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] text-slate-600 dark:text-zinc-300 disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowDown className="h-3 w-3" />
                       </button>
@@ -1134,7 +1142,7 @@ export function QuotesView({
                         type="button"
                         onClick={() => handleDuplicateItem(item)}
                         aria-label={`Duplicar item ${idx + 1}`}
-                        className="p-1 rounded border border-zinc-800 bg-[#18181B] text-zinc-300 hover:text-white cursor-pointer"
+                        className="p-1 rounded border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                       >
                         <Copy className="h-3 w-3" />
                       </button>
@@ -1142,7 +1150,7 @@ export function QuotesView({
                         type="button"
                         onClick={() => handleDeleteItem(item.id)}
                         aria-label={`Excluir item ${idx + 1}`}
-                        className="p-1 rounded border border-zinc-800 bg-[#18181B] text-zinc-400 hover:text-red-400 cursor-pointer"
+                        className="p-1 rounded border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] text-slate-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -1195,9 +1203,9 @@ export function QuotesView({
                         }
                         className={inputClass}
                       >
-                        <option value="setup">Investimento Único (Setup)</option>
-                        <option value="monthly">Mensalidade (Recorrente)</option>
-                        <option value="bonus">Bônus / Cortesia</option>
+                        <option value="setup" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">Investimento Único (Setup)</option>
+                        <option value="monthly" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">Mensalidade (Recorrente)</option>
+                        <option value="bonus" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">Bônus / Cortesia</option>
                       </select>
                     </div>
 
@@ -1239,16 +1247,16 @@ export function QuotesView({
           </div>
 
           {/* Discounts & Investment Totals */}
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-3 transition-colors">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">
               Descontos & Resumo Financeiro
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-lg border border-zinc-800 bg-[#09090B] p-2.5 flex flex-col gap-2">
+              <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] p-2.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-zinc-300">Desconto Setup</span>
-                  <span className="font-mono tabular-nums text-xs font-bold text-white">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">Desconto Setup</span>
+                  <span className="font-mono tabular-nums text-xs font-bold text-slate-900 dark:text-white">
                     {formatCurrencyBRL(totals.setupTotal)}
                   </span>
                 </div>
@@ -1264,10 +1272,10 @@ export function QuotesView({
                         },
                       })
                     }
-                    className="rounded-md border border-zinc-800 bg-[#18181B] px-2 py-1.5 text-xs text-zinc-200"
+                    className="rounded-md border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] px-2 py-1.5 text-xs text-slate-800 dark:text-zinc-200"
                   >
-                    <option value="fixed">R$</option>
-                    <option value="percent">%</option>
+                    <option value="fixed" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">R$</option>
+                    <option value="percent" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">%</option>
                   </select>
                   <input
                     type="number"
@@ -1287,10 +1295,10 @@ export function QuotesView({
                 </div>
               </div>
 
-              <div className="rounded-lg border border-zinc-800 bg-[#09090B] p-2.5 flex flex-col gap-2">
+              <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-[#09090B] p-2.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-zinc-300">Desconto Mensal</span>
-                  <span className="font-mono tabular-nums text-xs font-bold text-emerald-400">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300">Desconto Mensal</span>
+                  <span className="font-mono tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-400">
                     {formatCurrencyBRL(totals.monthlyTotal)}/mês
                   </span>
                 </div>
@@ -1306,10 +1314,10 @@ export function QuotesView({
                         },
                       })
                     }
-                    className="rounded-md border border-zinc-800 bg-[#18181B] px-2 py-1.5 text-xs text-zinc-200"
+                    className="rounded-md border border-slate-300 dark:border-zinc-800 bg-white dark:bg-[#18181B] px-2 py-1.5 text-xs text-slate-800 dark:text-zinc-200"
                   >
-                    <option value="fixed">R$</option>
-                    <option value="percent">%</option>
+                    <option value="fixed" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">R$</option>
+                    <option value="percent" className="bg-white dark:bg-[#18181B] text-slate-900 dark:text-zinc-100">%</option>
                   </select>
                   <input
                     type="number"
@@ -1332,8 +1340,8 @@ export function QuotesView({
           </div>
 
           {/* Commercial Terms & Notes */}
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] p-3.5 flex flex-col gap-2.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-2.5 transition-colors">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-zinc-200">
               Condições Comerciais & Prazos
             </span>
 
@@ -1411,23 +1419,23 @@ export function QuotesView({
             mobileTab === 'preview' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="rounded-xl border border-zinc-800 bg-[#111114] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-zinc-300">
-              <span className="font-bold text-white">Pré-visualização A4 ao vivo</span>
-              <span className="text-zinc-500">·</span>
-              <span className="font-mono text-[11px] text-zinc-400">
+          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-xs dark:shadow-none px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors">
+            <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-300">
+              <span className="font-bold text-slate-900 dark:text-white">Pré-visualização A4 ao vivo</span>
+              <span className="text-slate-400 dark:text-zinc-500">·</span>
+              <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                 {buildQuoteFilename(draft.clientCompany)}
               </span>
             </div>
             <div className="flex items-center gap-3 font-mono tabular-nums text-xs">
-              <span className="text-zinc-300">
-                Setup: <strong className="text-white">{formatCurrencyBRL(totals.setupTotal)}</strong>{' '}
-                <span className="text-orange-300">
+              <span className="text-slate-600 dark:text-zinc-300">
+                Setup: <strong className="text-slate-900 dark:text-white">{formatCurrencyBRL(totals.setupTotal)}</strong>{' '}
+                <span className="text-orange-600 dark:text-orange-300">
                   (2x de {formatCurrencyBRL(setupInstallments.entry50)})
                 </span>
               </span>
               {totals.monthlyTotal > 0 && (
-                <span className="text-emerald-400">
+                <span className="text-emerald-700 dark:text-emerald-400">
                   Mensal: <strong>{formatCurrencyBRL(totals.monthlyTotal)}/mês</strong>
                 </span>
               )}
@@ -1437,7 +1445,7 @@ export function QuotesView({
           <div
             ref={previewViewportRef}
             data-testid="proposal-preview-container"
-            className="rounded-xl border border-zinc-800 bg-[#18181B] p-3 overflow-x-hidden overflow-y-auto max-h-[calc(100vh-165px)] modal-scroll flex justify-center"
+            className="rounded-xl border border-slate-300 dark:border-zinc-800 bg-slate-200/80 dark:bg-[#18181B] p-3 overflow-x-hidden overflow-y-auto max-h-[calc(100vh-165px)] modal-scroll flex justify-center transition-colors"
           >
             <div
               style={{
@@ -1451,7 +1459,7 @@ export function QuotesView({
                   transform: `scale(${previewScale})`,
                   transformOrigin: 'top left',
                   width: '794px',
-                  boxShadow: '0 20px 45px rgba(0, 0, 0, 0.45)',
+                  boxShadow: '0 20px 45px rgba(0, 0, 0, 0.35)',
                   borderRadius: '4px',
                   overflow: 'hidden',
                 }}

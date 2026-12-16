@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Outfit", system-ui, -apple-system, sans-serif;
@@ -6,15 +7,38 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-@layer base {
-  html {
-    color-scheme: dark;
-  }
+:root {
+  --bg-app: #F4F5F7;
+  --bg-card: #FFFFFF;
+  --bg-input: #F9FAFB;
+  --bg-subtle: #F1F3F5;
+  --border-subtle: #E2E8F0;
+  --border-input: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+}
 
+html.dark {
+  color-scheme: dark;
+  --bg-app: #070709;
+  --bg-card: #15151B;
+  --bg-input: #0D0D12;
+  --bg-subtle: #1E1E26;
+  --border-subtle: #2E2E38;
+  --border-input: #383844;
+  --text-primary: #FFFFFF;
+  --text-secondary: #E4E4E7;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+}
+
+@layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #070709;
-    color: #F4F4F5;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -22,29 +46,41 @@
   }
 }
 
-/* Custom sleek scrollbar for dark Kanban */
+/* Custom sleek scrollbar for Kanban (Light & Dark) */
 .kanban-scroll::-webkit-scrollbar {
   height: 8px;
   width: 6px;
 }
 
 .kanban-scroll::-webkit-scrollbar-track {
-  background: #111114;
+  background: #E2E8F0;
   border-radius: 4px;
 }
 
 .kanban-scroll::-webkit-scrollbar-thumb {
-  background: #27272A;
+  background: #94A3B8;
   border-radius: 4px;
+}
+
+html.dark .kanban-scroll::-webkit-scrollbar-track {
+  background: #111114;
+}
+
+html.dark .kanban-scroll::-webkit-scrollbar-thumb {
+  background: #27272A;
 }
 
 .kanban-scroll::-webkit-scrollbar-thumb:hover {
   background: #F97316;
 }
 
-/* Subtle dark scrollbar for modal columns */
+/* Subtle scrollbar for modal columns (Light & Dark) */
 .modal-scroll {
   scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+html.dark .modal-scroll {
   scrollbar-color: #3f3f46 transparent;
 }
 
@@ -58,11 +94,19 @@
 }
 
 .modal-scroll::-webkit-scrollbar-thumb {
-  background-color: #3f3f46;
+  background-color: #CBD5E1;
   border-radius: 9999px;
 }
 
 .modal-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
+}
+
+html.dark .modal-scroll::-webkit-scrollbar-thumb {
+  background-color: #3f3f46;
+}
+
+html.dark .modal-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #52525b;
 }
 

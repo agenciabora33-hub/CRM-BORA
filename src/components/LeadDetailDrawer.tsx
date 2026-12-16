@@ -118,12 +118,12 @@ class ModalErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   render() {
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-[#15151B] p-6 shadow-2xl flex flex-col gap-4 text-center">
-            <h3 className="font-display text-lg font-bold text-red-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/85 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-red-300 dark:border-red-500/40 bg-white dark:bg-[#15151B] p-6 shadow-2xl flex flex-col gap-4 text-center">
+            <h3 className="font-display text-lg font-bold text-red-600 dark:text-red-400">
               Ops! Ocorreu um erro ao carregar o lead
             </h3>
-            <p className="text-xs text-[#E4E4E7]">
+            <p className="text-xs text-slate-600 dark:text-[#E4E4E7]">
               {this.state.error?.message || 'Dados corrompidos ou incompatíveis detectados.'}
             </p>
             <button
@@ -679,11 +679,12 @@ function LeadDetailDrawerContent({
     onClose();
   };
 
-  // High-contrast styling tokens (Pure White text, #070709 canvas, #15151B cards, #2E2E38 borders)
-  const cardClass = 'rounded-xl border border-[#2E2E38] bg-[#15151B] p-4 flex flex-col gap-3 shrink-0';
+  // High-contrast styling tokens (Light & Dark modes)
+  const cardClass =
+    'rounded-xl border border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] shadow-xs dark:shadow-none p-4 flex flex-col gap-3 shrink-0 transition-colors';
   const inputClass =
-    'w-full rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
-  const labelClass = 'block text-xs font-semibold text-white mb-1 truncate';
+    'w-full rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none';
+  const labelClass = 'block text-xs font-semibold text-slate-800 dark:text-white mb-1 truncate';
   const telHref = draft.phone ? `tel:${draft.phone.replace(/[^\d+]/g, '')}` : null;
   const addressFilled = Boolean(draft.clientAddress?.trim());
 
@@ -693,30 +694,32 @@ function LeadDetailDrawerContent({
       aria-modal="true"
       aria-labelledby="modal-lead-title"
       data-testid="lead-detail-fullscreen-modal"
-      className="fixed inset-0 w-screen h-screen z-50 flex flex-col bg-[#070709] text-white overflow-hidden"
+      className="fixed inset-0 w-screen h-screen z-50 flex flex-col bg-[#F4F5F7] dark:bg-[#070709] text-slate-900 dark:text-white overflow-hidden transition-colors duration-200"
     >
       {/* Fixed Compact Top Bar (64px) */}
-      <header className="min-h-[64px] shrink-0 px-4 sm:px-6 py-2.5 border-b border-[#2E2E38] bg-[#0D0D12] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <header className="min-h-[64px] shrink-0 px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#0D0D12] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
         {/* Left: Company Name + Stage Badge + Responsible Partner (+ mobile close btn) */}
         <div className="flex items-start justify-between gap-2.5 min-w-0 lg:max-w-[42%]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-[#15151B] border border-[#2E2E38] flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-slate-100 dark:bg-[#15151B] border border-slate-200 dark:border-[#2E2E38] flex items-center justify-center shrink-0">
               <Building2 className="h-4 w-4 text-[#F97316]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2
                   id="modal-lead-title"
-                  className="font-display text-base sm:text-xl font-bold tracking-tight text-white truncate"
+                  className="font-display text-base sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white truncate"
                 >
                   {draft.companyName || 'Detalhes do Lead'}
                 </h2>
-                <span className="inline-flex items-center rounded-md border border-[#F97316]/50 bg-orange-500/15 px-2 py-0.5 text-[11px] font-bold text-orange-300 whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center rounded-md border border-orange-300 dark:border-[#F97316]/50 bg-orange-50 dark:bg-orange-500/15 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:text-orange-300 whitespace-nowrap shrink-0">
                   {draft.status}
                 </span>
               </div>
-              <div className="text-xs text-[#E4E4E7] flex items-center gap-2 truncate">
-                <span>Responsável: <strong className="text-white">{draft.owner}</strong></span>
+              <div className="text-xs text-slate-600 dark:text-[#E4E4E7] flex items-center gap-2 truncate">
+                <span>
+                  Responsável: <strong className="text-slate-900 dark:text-white">{draft.owner}</strong>
+                </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">Atualizado em {formatDateBR(draft.updatedAt)}</span>
               </div>
@@ -727,7 +730,7 @@ function LeadDetailDrawerContent({
             type="button"
             onClick={onClose}
             aria-label="Fechar detalhes do lead"
-            className="lg:hidden inline-flex items-center justify-center rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-zinc-500 p-2 text-white cursor-pointer transition-colors shrink-0"
+            className="lg:hidden inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#15151B] hover:border-slate-400 dark:hover:border-zinc-500 p-2 text-slate-700 dark:text-white cursor-pointer transition-colors shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -739,7 +742,7 @@ function LeadDetailDrawerContent({
           <div className="flex items-center gap-2 min-w-0">
             <User className="h-4 w-4 text-[#F97316] shrink-0" />
             <div className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#E4E4E7]">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#E4E4E7]">
                 Decisor
               </span>
               {isEditingHeroDecisor ? (
@@ -757,7 +760,7 @@ function LeadDetailDrawerContent({
                       }
                     }}
                     placeholder="Nome do decisor..."
-                    className="w-44 rounded-md border border-[#F97316] bg-[#15151B] px-2 py-0.5 text-sm font-bold text-white focus:outline-none"
+                    className="w-44 rounded-md border border-[#F97316] bg-white dark:bg-[#15151B] px-2 py-0.5 text-sm font-bold text-slate-900 dark:text-white focus:outline-none"
                   />
                 </div>
               ) : (
@@ -766,36 +769,36 @@ function LeadDetailDrawerContent({
                   onClick={() => setIsEditingHeroDecisor(true)}
                   title="Clique para editar o nome do decisor"
                   data-testid="lead-hero-decisor"
-                  className="group inline-flex items-center gap-1.5 text-left font-display text-sm sm:text-lg font-bold text-white hover:text-orange-300 transition-colors cursor-pointer truncate max-w-[200px] sm:max-w-[220px]"
+                  className="group inline-flex items-center gap-1.5 text-left font-display text-sm sm:text-lg font-bold text-slate-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-300 transition-colors cursor-pointer truncate max-w-[200px] sm:max-w-[220px]"
                 >
                   <span className="truncate">{draft.contactName.trim() || 'Não informado'}</span>
-                  <Pencil className="h-3 w-3 text-[#E4E4E7] opacity-70 group-hover:opacity-100 shrink-0" />
+                  <Pencil className="h-3 w-3 text-slate-500 dark:text-[#E4E4E7] opacity-70 group-hover:opacity-100 shrink-0" />
                 </button>
               )}
             </div>
           </div>
 
-          <div className="hidden sm:block h-7 w-px bg-[#2E2E38]" aria-hidden="true" />
+          <div className="hidden sm:block h-7 w-px bg-slate-200 dark:bg-[#2E2E38]" aria-hidden="true" />
 
           {/* Prominent Phone */}
           <div className="flex items-center gap-2">
-            <Phone className="h-4 w-4 text-emerald-400 shrink-0" />
+            <Phone className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <div>
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#E4E4E7]">
+              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#E4E4E7]">
                 Telefone
               </span>
               {telHref ? (
                 <a
                   href={telHref}
                   data-testid="lead-hero-phone"
-                  className="block font-mono tabular-nums text-base sm:text-lg font-bold text-orange-400 hover:text-orange-300 leading-tight whitespace-nowrap transition-colors"
+                  className="block font-mono tabular-nums text-base sm:text-lg font-bold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 leading-tight whitespace-nowrap transition-colors"
                 >
                   {draft.phone}
                 </a>
               ) : (
                 <span
                   data-testid="lead-hero-phone"
-                  className="block font-mono text-sm font-semibold text-[#E4E4E7] leading-tight"
+                  className="block font-mono text-sm font-semibold text-slate-500 dark:text-[#E4E4E7] leading-tight"
                 >
                   Sem telefone
                 </span>
@@ -821,7 +824,7 @@ function LeadDetailDrawerContent({
             onClick={onClose}
             aria-label="Fechar detalhes do lead"
             data-testid="lead-modal-close-btn"
-            className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-zinc-500 px-3 py-2 text-xs font-semibold text-white cursor-pointer transition-colors shrink-0"
+            className="hidden lg:inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#15151B] hover:border-slate-400 dark:hover:border-zinc-500 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors shrink-0"
           >
             <X className="h-4 w-4" />
             <span>Fechar</span>
@@ -831,7 +834,7 @@ function LeadDetailDrawerContent({
 
       {/* Main Form + Split 50/50 Body + Fixed Footer */}
       <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#2E2E38] overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-[#2E2E38] overflow-y-auto lg:overflow-hidden">
           {/* LEFT COLUMN (50%): MOTOR DE PROSPEÇÃO, REUNIÃO E VENDAS */}
           <div
             data-testid="lead-modal-left-col"
@@ -845,13 +848,13 @@ function LeadDetailDrawerContent({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Phone className="h-4 w-4 text-[#F97316] shrink-0" />
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
                     Contato & Evolução Rápida
                   </h3>
                 </div>
                 <span
                   data-testid="interaction-total-count"
-                  className="font-mono tabular-nums text-xs font-bold text-orange-400 whitespace-nowrap"
+                  className="font-mono tabular-nums text-xs font-bold text-orange-600 dark:text-orange-400 whitespace-nowrap"
                 >
                   Total: {interactionStats.total}
                 </span>
@@ -890,7 +893,7 @@ function LeadDetailDrawerContent({
                       className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                         active
                           ? item.activeStyle
-                          : 'bg-[#0D0D12] border-[#2E2E38] text-white hover:border-zinc-500'
+                          : 'bg-slate-50 dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-white hover:border-slate-400 dark:hover:border-zinc-500'
                       }`}
                     >
                       {item.icon}
@@ -909,9 +912,9 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="quick-outcome-no-answer"
                   onClick={handleQuickNoAnswer}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-amber-500/70 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-amber-500/70 px-3 py-2.5 text-xs font-semibold text-slate-800 dark:text-white transition-colors cursor-pointer"
                 >
-                  <PhoneOff className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <PhoneOff className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>Não atendeu (+2d)</span>
                 </button>
 
@@ -919,9 +922,9 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="quick-outcome-call-later"
                   onClick={handleQuickCallLater}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-500/70 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-sky-500/70 px-3 py-2.5 text-xs font-semibold text-slate-800 dark:text-white transition-colors cursor-pointer"
                 >
-                  <Clock className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                  <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>Pediu retorno depois</span>
                 </button>
 
@@ -929,9 +932,9 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="quick-outcome-positive"
                   onClick={handleQuickPositiveInterest}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-3 py-2.5 text-xs font-bold text-white transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-emerald-300 dark:border-emerald-500/50 bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 px-3 py-2.5 text-xs font-bold text-emerald-900 dark:text-white transition-colors cursor-pointer"
                 >
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Interesse / Agendar Reunião</span>
                 </button>
 
@@ -939,9 +942,9 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="quick-outcome-lost"
                   onClick={() => setIsPromptingLostReason((prev) => !prev)}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-600/15 hover:bg-red-600/25 px-3 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-600/15 hover:bg-red-100 dark:hover:bg-red-600/25 px-3 py-2.5 text-xs font-semibold text-red-900 dark:text-white transition-colors cursor-pointer"
                 >
-                  <XCircle className="h-3.5 w-3.5 text-red-400 shrink-0" />
+                  <XCircle className="h-3.5 w-3.5 text-red-600 dark:text-red-400 shrink-0" />
                   <span>Sem interesse</span>
                 </button>
               </div>
@@ -950,16 +953,16 @@ function LeadDetailDrawerContent({
               {isPromptingLostReason && (
                 <div
                   data-testid="lost-reason-panel"
-                  className="rounded-lg border border-red-500/50 bg-[#0D0D12] p-3 flex flex-col gap-2.5"
+                  className="rounded-lg border border-red-300 dark:border-red-500/50 bg-red-50/70 dark:bg-[#0D0D12] p-3 flex flex-col gap-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
                       Informe o motivo para mover para Perdido:
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsPromptingLostReason(false)}
-                      className="text-[#E4E4E7] hover:text-white cursor-pointer"
+                      className="text-slate-500 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -973,8 +976,8 @@ function LeadDetailDrawerContent({
                         onClick={() => setLostReasonInput(preset)}
                         className={`px-2.5 py-1 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
                           lostReasonInput === preset
-                            ? 'border-red-400 bg-red-500/20 text-white'
-                            : 'border-[#2E2E38] bg-[#15151B] text-[#E4E4E7] hover:text-white'
+                            ? 'border-red-400 bg-red-100 dark:bg-red-500/20 text-red-900 dark:text-white'
+                            : 'border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         {preset}
@@ -1003,7 +1006,7 @@ function LeadDetailDrawerContent({
               )}
 
               {/* Observation (Full-Width 3-Line Textarea) + Bottom Action Bar */}
-              <div className="flex flex-col gap-2.5 pt-2 border-t border-[#2E2E38]">
+              <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-200 dark:border-[#2E2E38]">
                 <label htmlFor="interaction-note-input" className={labelClass}>
                   Observação da Interação ({selectedChannel === 'Pessoal' ? 'Presencial' : selectedChannel})
                 </label>
@@ -1019,17 +1022,17 @@ function LeadDetailDrawerContent({
                     }
                   }}
                   placeholder="Relate o que foi conversado com o cliente nesta tentativa (objeções, interesse, pontos-chave)..."
-                  className="w-full min-h-[88px] resize-y rounded-lg border border-[#383844] bg-[#0D0D11] px-3 py-2 text-xs text-white placeholder-zinc-400 focus:border-[#F97316] focus:outline-none leading-relaxed"
+                  className="w-full min-h-[88px] resize-y rounded-lg border border-slate-300 dark:border-[#383844] bg-slate-50 dark:bg-[#0D0D11] px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder-zinc-400 focus:border-[#F97316] focus:outline-none leading-relaxed"
                 />
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <select
                     aria-label="Etapa após interação"
                     value={targetStatus}
                     onChange={(e) => setTargetStatus(e.target.value as LeadStatus)}
-                    className="w-full sm:w-56 rounded-lg border border-[#383844] bg-[#0D0D11] px-3 py-2 text-xs font-medium text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
+                    className="w-full sm:w-56 rounded-lg border border-slate-300 dark:border-[#383844] bg-slate-50 dark:bg-[#0D0D11] px-3 py-2 text-xs font-medium text-slate-900 dark:text-white focus:border-[#F97316] focus:outline-none cursor-pointer"
                   >
                     {LEAD_STATUSES.map((st) => (
-                      <option key={st} value={st} className="bg-[#15151B] text-white">
+                      <option key={st} value={st} className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">
                         {st}
                       </option>
                     ))}
@@ -1069,21 +1072,21 @@ function LeadDetailDrawerContent({
               return (
                 <section
                   data-testid="block-next-return"
-                  className={`rounded-xl border bg-[#15151B] p-3.5 flex flex-col gap-2.5 shrink-0 transition-colors ${
+                  className={`rounded-xl border bg-white dark:bg-[#15151B] shadow-xs dark:shadow-none p-3.5 flex flex-col gap-2.5 shrink-0 transition-colors ${
                     highlightFollowUpCard
                       ? 'border-sky-400 ring-2 ring-sky-500/30'
-                      : 'border-[#2E2E38]'
+                      : 'border-slate-200 dark:border-[#2E2E38]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Calendar className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                      <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                      <Calendar className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
                         Próximo Retorno (Follow-up)
                       </h3>
                     </div>
                     {(draft.nextCallDate || draft.nextCallTime) && (
-                      <span className="font-mono tabular-nums text-[11px] font-semibold text-sky-300 whitespace-nowrap">
+                      <span className="font-mono tabular-nums text-[11px] font-semibold text-sky-700 dark:text-sky-300 whitespace-nowrap">
                         {draft.nextCallDate ? formatDateBR(draft.nextCallDate) : 'Sem data'}
                         {draft.nextCallTime ? ` às ${draft.nextCallTime}` : ''} · {selectedFollowUpPartner}
                       </span>
@@ -1099,7 +1102,7 @@ function LeadDetailDrawerContent({
                       type="date"
                       value={draft.nextCallDate || ''}
                       onChange={(e) => updateFollowUp({ nextCallDate: e.target.value })}
-                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none w-36"
+                      className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 dark:text-white focus:border-[#F97316] focus:outline-none w-36"
                     />
 
                     <input
@@ -1108,7 +1111,7 @@ function LeadDetailDrawerContent({
                       type="time"
                       value={draft.nextCallTime || ''}
                       onChange={(e) => updateFollowUp({ nextCallTime: e.target.value })}
-                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-white [color-scheme:dark] focus:border-[#F97316] focus:outline-none w-28"
+                      className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 dark:text-white focus:border-[#F97316] focus:outline-none w-28"
                     />
 
                     {[
@@ -1125,7 +1128,7 @@ function LeadDetailDrawerContent({
                           target.setDate(target.getDate() + s.days);
                           updateFollowUp({ nextCallDate: getTodayIsoDate(target) });
                         }}
-                        className="px-2 py-1.5 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-400 text-[11px] font-medium text-white cursor-pointer whitespace-nowrap"
+                        className="px-2 py-1.5 rounded-md border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-sky-400 text-[11px] font-medium text-slate-700 dark:text-white cursor-pointer whitespace-nowrap"
                       >
                         {s.label}
                       </button>
@@ -1135,7 +1138,7 @@ function LeadDetailDrawerContent({
                   {/* Linha 2: Horários rápidos + Atribuir retorno para (Cláudio / Elis) */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-[#E4E4E7] whitespace-nowrap">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-[#E4E4E7] whitespace-nowrap">
                         Atribuir retorno para:
                       </span>
                       {followUpPartnerOptions.map((member) => {
@@ -1150,7 +1153,7 @@ function LeadDetailDrawerContent({
                             className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                               active
                                 ? 'bg-[#F97316] border-[#F97316] text-white'
-                                : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:border-zinc-500 hover:text-white'
+                                : 'bg-slate-50 dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-[#E4E4E7] hover:border-slate-400 dark:hover:border-zinc-500 hover:text-slate-900 dark:hover:text-white'
                             }`}
                           >
                             {member}
@@ -1160,7 +1163,7 @@ function LeadDetailDrawerContent({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] text-[#A1A1AA] whitespace-nowrap">Atalhos:</span>
+                      <span className="text-[11px] text-slate-500 dark:text-[#A1A1AA] whitespace-nowrap">Atalhos:</span>
                       {[
                         { label: '09:00', time: '09:00' },
                         { label: '14:00', time: '14:00' },
@@ -1172,8 +1175,8 @@ function LeadDetailDrawerContent({
                           onClick={() => updateFollowUp({ nextCallTime: p.time })}
                           className={`px-2 py-1 rounded-md border text-[11px] font-mono tabular-nums font-semibold cursor-pointer whitespace-nowrap ${
                             draft.nextCallTime === p.time
-                              ? 'bg-sky-600 border-sky-400 text-white'
-                              : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                              ? 'bg-sky-600 border-sky-500 text-white'
+                              : 'border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-zinc-500'
                           }`}
                         >
                           {p.label}
@@ -1191,7 +1194,7 @@ function LeadDetailDrawerContent({
                       value={draft.nextCallNote || ''}
                       onChange={(e) => updateFollowUp({ nextCallNote: e.target.value })}
                       placeholder="Motivo / lembrete curto (ex: Decisor estava em obra, ligar cedo)"
-                      className="flex-1 min-w-0 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
+                      className="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-2.5 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-400 focus:border-[#F97316] focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1204,9 +1207,9 @@ function LeadDetailDrawerContent({
                         })
                       }
                       disabled={!draft.nextCallDate && !draft.nextCallTime && !draft.nextCallNote}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-emerald-500 disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-emerald-500 disabled:opacity-45 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
                     >
-                      <Check className="h-3 w-3 text-emerald-400" />
+                      <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                       <span>Concluir Retorno</span>
                     </button>
                   </div>
@@ -1220,16 +1223,16 @@ function LeadDetailDrawerContent({
                 {/* BLOCO 3: REUNIÃO & PRODUÇÃO DO MODELO */}
                 <section
                   data-testid="meeting-prototype-card"
-                  className={`rounded-xl border bg-[#15151B] p-4 flex flex-col gap-3.5 shrink-0 transition-colors ${
+                  className={`rounded-xl border bg-white dark:bg-[#15151B] shadow-xs dark:shadow-none p-4 flex flex-col gap-3.5 shrink-0 transition-colors ${
                     highlightSchedule
                       ? 'border-[#F97316] ring-2 ring-orange-500/30'
-                      : 'border-[#2E2E38]'
+                      : 'border-slate-200 dark:border-[#2E2E38]'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-[#F97316] shrink-0" />
-                      <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                         Reunião & Produção do Modelo
                       </h3>
                     </div>
@@ -1242,32 +1245,32 @@ function LeadDetailDrawerContent({
                         <button
                           type="button"
                           onClick={() => handlePostMeetingOutcome('won')}
-                          className="inline-flex items-center gap-1 rounded-md border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 dark:border-emerald-500/50 bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 px-2 py-1 text-[11px] font-semibold text-emerald-900 dark:text-white cursor-pointer"
                         >
-                          <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                           <span>Ganho</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handlePostMeetingOutcome('proposal_sent')}
-                          className="inline-flex items-center gap-1 rounded-md border border-sky-500/50 bg-sky-600/20 hover:bg-sky-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-sky-300 dark:border-sky-500/50 bg-sky-50 dark:bg-sky-600/20 hover:bg-sky-100 dark:hover:bg-sky-600/30 px-2 py-1 text-[11px] font-semibold text-sky-900 dark:text-white cursor-pointer"
                         >
                           <span>Proposta Enviada</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handlePostMeetingOutcome('reschedule')}
-                          className="inline-flex items-center gap-1 rounded-md border border-amber-500/50 bg-amber-600/20 hover:bg-amber-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-600/20 hover:bg-amber-100 dark:hover:bg-amber-600/30 px-2 py-1 text-[11px] font-semibold text-amber-900 dark:text-white cursor-pointer"
                         >
-                          <RotateCcw className="h-3 w-3 text-amber-300" />
+                          <RotateCcw className="h-3 w-3 text-amber-600 dark:text-amber-300" />
                           <span>Reagendar</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => handlePostMeetingOutcome('lost')}
-                          className="inline-flex items-center gap-1 rounded-md border border-red-500/40 bg-red-600/20 hover:bg-red-600/30 px-2 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-600/20 hover:bg-red-100 dark:hover:bg-red-600/30 px-2 py-1 text-[11px] font-semibold text-red-900 dark:text-white cursor-pointer"
                         >
-                          <XCircle className="h-3 w-3 text-red-400" />
+                          <XCircle className="h-3 w-3 text-red-600 dark:text-red-400" />
                           <span>Perdido</span>
                         </button>
                       </div>
@@ -1276,8 +1279,8 @@ function LeadDetailDrawerContent({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Sub-bloco A: Reunião Comercial */}
-                    <div className="flex flex-col gap-2.5 md:border-r md:border-[#2E2E38] md:pr-4">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
+                    <div className="flex flex-col gap-2.5 md:border-r md:border-slate-200 dark:md:border-[#2E2E38] md:pr-4">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                         Reunião Comercial
                       </span>
 
@@ -1319,7 +1322,7 @@ function LeadDetailDrawerContent({
                             className={`px-1 py-1 text-center rounded text-[11px] font-mono tabular-nums border cursor-pointer transition-colors ${
                               draft.meetingTime === slot
                                 ? 'bg-[#F97316] text-white border-[#F97316]'
-                                : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                                : 'bg-slate-50 dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-zinc-500'
                             }`}
                           >
                             {slot}
@@ -1339,8 +1342,8 @@ function LeadDetailDrawerContent({
                                 onClick={() => updateDraftFields({ meetingFormat: fmt })}
                                 className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                                   active
-                                    ? 'bg-orange-500/20 border-[#F97316] text-white'
-                                    : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white'
+                                    ? 'bg-orange-50 dark:bg-orange-500/20 border-[#F97316] text-orange-800 dark:text-white'
+                                    : 'bg-slate-50 dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white'
                                 }`}
                               >
                                 {fmt}
@@ -1367,10 +1370,10 @@ function LeadDetailDrawerContent({
                             type="button"
                             onClick={() => handleCopyLink('meeting', draft.meetingUrl || '')}
                             disabled={!draft.meetingUrl?.trim()}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-white cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer shrink-0"
                           >
                             {copiedField === 'meeting' ? (
-                              <Check className="h-3 w-3 text-emerald-400" />
+                              <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
@@ -1406,7 +1409,7 @@ function LeadDetailDrawerContent({
                           <button
                             type="button"
                             disabled
-                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs font-medium text-[#E4E4E7] opacity-55 cursor-not-allowed"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] px-3 py-2 text-xs font-medium text-slate-500 dark:text-[#E4E4E7] opacity-60 cursor-not-allowed"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                             <span>Enviar Lembrete WhatsApp (sem telefone)</span>
@@ -1417,9 +1420,9 @@ function LeadDetailDrawerContent({
                           <button
                             type="button"
                             onClick={() => setIsCancellingMeeting(true)}
-                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-500/40 bg-red-600/15 hover:bg-red-600/25 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors cursor-pointer"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-600/15 hover:bg-red-100 dark:hover:bg-red-600/25 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-200 transition-colors cursor-pointer"
                           >
-                            <XCircle className="h-3.5 w-3.5 text-red-400" />
+                            <XCircle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                             <span>Cancelar Reunião</span>
                           </button>
                         )}
@@ -1428,7 +1431,7 @@ function LeadDetailDrawerContent({
 
                     {/* Sub-bloco B: Esteira do Modelo / Protótipo */}
                     <div className="flex flex-col gap-2.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         Esteira do Modelo / Protótipo
                       </span>
 
@@ -1440,17 +1443,20 @@ function LeadDetailDrawerContent({
                               {
                                 value: 'pending',
                                 label: '🔴 Pendente (Criar Modelo)',
-                                activeClass: 'border-red-500 bg-red-500/20 text-white',
+                                activeClass:
+                                  'border-red-400 dark:border-red-500 bg-red-50 dark:bg-red-500/20 text-red-900 dark:text-white',
                               },
                               {
                                 value: 'in_progress',
                                 label: '🟡 Em Produção',
-                                activeClass: 'border-amber-500 bg-amber-500/20 text-white',
+                                activeClass:
+                                  'border-amber-400 dark:border-amber-500 bg-amber-50 dark:bg-amber-500/20 text-amber-900 dark:text-white',
                               },
                               {
                                 value: 'ready',
                                 label: '🟢 Modelo Pronto para Apresentar',
-                                activeClass: 'border-emerald-500 bg-emerald-500/20 text-white',
+                                activeClass:
+                                  'border-emerald-400 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-900 dark:text-white',
                               },
                             ] as const
                           ).map((opt) => {
@@ -1463,7 +1469,7 @@ function LeadDetailDrawerContent({
                                 className={`text-left px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                                   isSelected
                                     ? opt.activeClass
-                                    : 'border-[#2E2E38] bg-[#0D0D12] text-[#E4E4E7] hover:text-white hover:border-zinc-500'
+                                    : 'border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-zinc-500'
                                 }`}
                               >
                                 {opt.label}
@@ -1490,10 +1496,10 @@ function LeadDetailDrawerContent({
                             type="button"
                             onClick={() => handleCopyLink('prototype', draft.prototypeUrl || '')}
                             disabled={!draft.prototypeUrl?.trim()}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-white cursor-pointer shrink-0"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 disabled:opacity-40 px-2.5 py-2 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer shrink-0"
                           >
                             {copiedField === 'prototype' ? (
-                              <Check className="h-3 w-3 text-emerald-400" />
+                              <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
@@ -1504,9 +1510,9 @@ function LeadDetailDrawerContent({
                               href={prototypePreviewUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-600/20 hover:bg-emerald-600/30 px-2.5 py-2 text-[11px] font-bold text-white whitespace-nowrap shrink-0"
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-500/50 bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/30 px-2.5 py-2 text-[11px] font-bold text-emerald-900 dark:text-white whitespace-nowrap shrink-0"
                             >
-                              <Layers className="h-3 w-3 text-emerald-300" />
+                              <Layers className="h-3 w-3 text-emerald-600 dark:text-emerald-300" />
                               <span>Abrir Preview</span>
                             </a>
                           )}
@@ -1515,7 +1521,7 @@ function LeadDetailDrawerContent({
 
                       <div>
                         <span className={labelClass}>Checklist Pré-Call</span>
-                        <div className="flex flex-col gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-2.5">
+                        <div className="flex flex-col gap-1.5 rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-2.5">
                           {(
                             [
                               { key: 'auditedSiteGbp', label: 'Site/GBP auditado' },
@@ -1525,7 +1531,7 @@ function LeadDetailDrawerContent({
                           ).map((item) => (
                             <label
                               key={item.key}
-                              className="flex items-center gap-2 text-xs text-white cursor-pointer select-none"
+                              className="flex items-center gap-2 text-xs text-slate-800 dark:text-white cursor-pointer select-none"
                             >
                               <input
                                 type="checkbox"
@@ -1538,9 +1544,15 @@ function LeadDetailDrawerContent({
                                     },
                                   })
                                 }
-                                className="h-3.5 w-3.5 rounded border-[#2E2E38] bg-[#070709] accent-emerald-500 cursor-pointer"
+                                className="h-3.5 w-3.5 rounded border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#070709] accent-emerald-500 cursor-pointer"
                               />
-                              <span className={checklist[item.key] ? 'text-emerald-300 font-semibold' : 'text-white'}>
+                              <span
+                                className={
+                                  checklist[item.key]
+                                    ? 'text-emerald-700 dark:text-emerald-300 font-semibold'
+                                    : 'text-slate-800 dark:text-white'
+                                }
+                              >
                                 {item.label}
                               </span>
                             </label>
@@ -1571,7 +1583,7 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="manual-unlock-meeting-proposal"
                   onClick={() => setManuallyUnlocked(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E4E4E7] hover:text-orange-300 underline underline-offset-4 cursor-pointer py-1.5 transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-[#E4E4E7] hover:text-orange-600 dark:hover:text-orange-300 underline underline-offset-4 cursor-pointer py-1.5 transition-colors"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   <span>+ Destravar Reunião e Proposta manualmente</span>
@@ -1593,7 +1605,7 @@ function LeadDetailDrawerContent({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Globe className="h-4 w-4 text-[#F97316] shrink-0" />
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
                     Presença Digital & Links Rápidos
                   </h3>
                 </div>
@@ -1601,7 +1613,7 @@ function LeadDetailDrawerContent({
                   type="button"
                   data-testid="add-custom-link-btn"
                   onClick={handleStartAddCustomLink}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-[#F97316] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-[#F97316] px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <Plus className="h-3.5 w-3.5 text-[#F97316]" />
                   <span>Novo Link</span>
@@ -1621,25 +1633,25 @@ function LeadDetailDrawerContent({
                       return (
                         <div
                           key={item.key}
-                          className="inline-flex items-center rounded-lg border border-zinc-500 bg-zinc-800 text-white overflow-hidden"
+                          className="inline-flex items-center rounded-lg border border-slate-300 dark:border-zinc-500 bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white overflow-hidden"
                         >
                           <a
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
                             data-testid={`quick-link-open-${item.key}`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 transition-colors whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
                           >
                             {item.icon}
                             <span>{item.label}</span>
-                            <ExternalLink className="h-3 w-3 text-orange-300 shrink-0" />
+                            <ExternalLink className="h-3 w-3 text-orange-600 dark:text-orange-300 shrink-0" />
                           </a>
                           <button
                             type="button"
                             onClick={() => handleOpenBuiltinEditor(item.key)}
                             aria-label={`Editar ${item.label}`}
                             data-testid={`quick-link-edit-${item.key}`}
-                            className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-white hover:bg-zinc-700 cursor-pointer transition-colors"
+                            className="px-2 py-1.5 border-l border-slate-300 dark:border-zinc-600 text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 cursor-pointer transition-colors"
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
@@ -1653,7 +1665,7 @@ function LeadDetailDrawerContent({
                         type="button"
                         onClick={() => handleOpenBuiltinEditor(item.key)}
                         data-testid={`quick-link-add-${item.key}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#2E2E38] bg-[#0D0D12] opacity-55 hover:opacity-100 hover:border-zinc-400 px-3 py-1.5 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer transition-all whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] opacity-75 dark:opacity-55 hover:opacity-100 hover:border-slate-400 dark:hover:border-zinc-400 px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer transition-all whitespace-nowrap"
                       >
                         {item.icon}
                         <span>{item.label}</span>
@@ -1668,22 +1680,22 @@ function LeadDetailDrawerContent({
                     <div
                       key={custom.id}
                       data-testid={`custom-link-pill-${custom.id}`}
-                      className="inline-flex items-center rounded-lg border border-zinc-500 bg-zinc-800 text-white overflow-hidden"
+                      className="inline-flex items-center rounded-lg border border-slate-300 dark:border-zinc-500 bg-slate-100 dark:bg-zinc-800 text-slate-900 dark:text-white overflow-hidden"
                     >
                       {href ? (
                         <a
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 transition-colors whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
                         >
-                          <Link2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <Link2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{custom.label}</span>
-                          <ExternalLink className="h-3 w-3 text-orange-300 shrink-0" />
+                          <ExternalLink className="h-3 w-3 text-orange-600 dark:text-orange-300 shrink-0" />
                         </a>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap">
-                          <Link2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                          <Link2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span>{custom.label}</span>
                         </span>
                       )}
@@ -1691,7 +1703,7 @@ function LeadDetailDrawerContent({
                         type="button"
                         onClick={() => handleOpenEditCustomLink(custom)}
                         aria-label={`Editar ${custom.label}`}
-                        className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-white hover:bg-zinc-700 cursor-pointer"
+                        className="px-2 py-1.5 border-l border-slate-300 dark:border-zinc-600 text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-zinc-700 cursor-pointer"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -1699,7 +1711,7 @@ function LeadDetailDrawerContent({
                         type="button"
                         onClick={() => handleRemoveCustomLink(custom.id)}
                         aria-label={`Remover ${custom.label}`}
-                        className="px-2 py-1.5 border-l border-zinc-600 text-[#E4E4E7] hover:text-red-400 hover:bg-zinc-700 cursor-pointer"
+                        className="px-2 py-1.5 border-l border-slate-300 dark:border-zinc-600 text-slate-600 dark:text-[#E4E4E7] hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200 dark:hover:bg-zinc-700 cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1712,9 +1724,9 @@ function LeadDetailDrawerContent({
               {editingBuiltinLink && (
                 <div
                   data-testid="inline-builtin-link-editor"
-                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                  className="rounded-lg border border-[#F97316]/60 bg-slate-50 dark:bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
                 >
-                  <span className="text-xs font-bold text-white whitespace-nowrap">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap">
                     {builtinLinks.find((b) => b.key === editingBuiltinLink)?.label}:
                   </span>
                   <input
@@ -1745,7 +1757,7 @@ function LeadDetailDrawerContent({
                   <button
                     type="button"
                     onClick={() => setEditingBuiltinLink(null)}
-                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                    className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -1756,7 +1768,7 @@ function LeadDetailDrawerContent({
               {editingCustomLinkId && (
                 <div
                   data-testid="inline-custom-link-editor"
-                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                  className="rounded-lg border border-[#F97316]/60 bg-slate-50 dark:bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
                 >
                   <input
                     type="text"
@@ -1782,7 +1794,7 @@ function LeadDetailDrawerContent({
                   <button
                     type="button"
                     onClick={() => setEditingCustomLinkId(null)}
-                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                    className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -1793,7 +1805,7 @@ function LeadDetailDrawerContent({
               {isAddingCustomLink && (
                 <div
                   data-testid="new-custom-link-form"
-                  className="rounded-lg border border-[#F97316]/60 bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
+                  className="rounded-lg border border-[#F97316]/60 bg-slate-50 dark:bg-[#0D0D12] p-2.5 flex flex-wrap items-center gap-2"
                 >
                   <input
                     type="text"
@@ -1830,7 +1842,7 @@ function LeadDetailDrawerContent({
                   <button
                     type="button"
                     onClick={() => setIsAddingCustomLink(false)}
-                    className="rounded-lg border border-[#2E2E38] bg-[#15151B] px-2.5 py-2 text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer"
+                    className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -1841,22 +1853,22 @@ function LeadDetailDrawerContent({
             {/* BLOCO 2 (Meio — Destaque Principal da Coluna Direita): HISTÓRICO UNIFICADO DE ATENDIMENTOS */}
             <section
               data-testid="block-unified-history"
-              className="rounded-xl border border-[#2E2E38] bg-[#15151B] p-4 flex flex-col gap-3 shrink-0 min-h-[260px]"
+              className="rounded-xl border border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] shadow-xs dark:shadow-none p-4 flex flex-col gap-3 shrink-0 min-h-[260px] transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Clock className="h-4 w-4 text-emerald-400 shrink-0" />
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                  <Clock className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
                     Histórico Unificado de Atendimentos
                   </h3>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {isSavingToSheets && (
-                    <span className="text-[11px] text-orange-400 font-semibold whitespace-nowrap">
+                    <span className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold whitespace-nowrap">
                       Salvando...
                     </span>
                   )}
-                  <span className="text-xs font-mono tabular-nums text-emerald-400 font-bold whitespace-nowrap">
+                  <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">
                     {serviceLogs.length} {serviceLogs.length === 1 ? 'registro' : 'registros'}
                   </span>
                   {isConnected && onRefreshFromSheets && (
@@ -1864,9 +1876,9 @@ function LeadDetailDrawerContent({
                       type="button"
                       onClick={onRefreshFromSheets}
                       disabled={isSyncing || isSavingToSheets}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#2E2E38] bg-[#0D0D12] hover:border-zinc-500 disabled:opacity-50 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 disabled:opacity-50 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors"
                     >
-                      <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin text-orange-400' : ''}`} />
+                      <RefreshCw className={`h-3 w-3 ${isSyncing ? 'animate-spin text-orange-500 dark:text-orange-400' : ''}`} />
                       <span>Atualizar</span>
                     </button>
                   )}
@@ -1876,12 +1888,12 @@ function LeadDetailDrawerContent({
               {/* Card Fixo de Destaque no Topo do Histórico: DIAGNÓSTICO & BRIEFING INICIAL */}
               <div
                 data-testid="unified-diagnostic-briefing-card"
-                className="rounded-lg border border-orange-500/40 bg-[#0D0D12] p-3.5 flex flex-col gap-2.5"
+                className="rounded-lg border border-orange-300 dark:border-orange-500/40 bg-orange-50/40 dark:bg-[#0D0D12] p-3.5 flex flex-col gap-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Sparkles className="h-3.5 w-3.5 text-[#F97316] shrink-0" />
-                    <span className="text-xs font-bold text-white uppercase tracking-wider truncate">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider truncate">
                       Diagnóstico & Briefing Inicial
                     </span>
                   </div>
@@ -1890,7 +1902,7 @@ function LeadDetailDrawerContent({
                       type="button"
                       data-testid="edit-briefing-btn"
                       onClick={() => setIsEditingBriefing(true)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#2E2E38] bg-[#15151B] hover:border-[#F97316] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] hover:border-[#F97316] px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer"
                     >
                       <Edit3 className="h-3 w-3" />
                       <span>Editar</span>
@@ -1900,7 +1912,7 @@ function LeadDetailDrawerContent({
                       <button
                         type="button"
                         onClick={() => setIsEditingBriefing(false)}
-                        className="rounded-md border border-[#2E2E38] bg-[#15151B] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:text-white cursor-pointer"
+                        className="rounded-md border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -1920,19 +1932,19 @@ function LeadDetailDrawerContent({
                 {!isEditingBriefing ? (
                   <div className="space-y-1.5 text-xs">
                     {diagnosticDisplay && (
-                      <p className="text-white leading-relaxed">
-                        <strong className="text-orange-300">Diagnóstico:</strong>{' '}
+                      <p className="text-slate-700 dark:text-white leading-relaxed">
+                        <strong className="text-orange-700 dark:text-orange-300">Diagnóstico:</strong>{' '}
                         {diagnosticDisplay}
                       </p>
                     )}
                     {draft.notes?.trim() ? (
-                      <p className="text-white whitespace-pre-wrap leading-relaxed">
-                        <strong className="text-white">Briefing / Anotações:</strong>{' '}
+                      <p className="text-slate-700 dark:text-white whitespace-pre-wrap leading-relaxed">
+                        <strong className="text-slate-900 dark:text-white">Briefing / Anotações:</strong>{' '}
                         {draft.notes.trim()}
                       </p>
                     ) : (
                       !diagnosticDisplay && (
-                        <p className="text-zinc-300">
+                        <p className="text-slate-500 dark:text-zinc-300">
                           Nenhum diagnóstico ou briefing inicial registrado. Clique em Editar para adicionar.
                         </p>
                       )
@@ -1955,8 +1967,8 @@ function LeadDetailDrawerContent({
                             }
                             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                               isSelected
-                                ? 'bg-orange-500/20 border-[#F97316] text-white'
-                                : 'bg-[#15151B] border-[#2E2E38] text-zinc-300 hover:text-white'
+                                ? 'bg-orange-100 dark:bg-orange-500/20 border-[#F97316] text-orange-900 dark:text-white'
+                                : 'bg-white dark:bg-[#15151B] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
                             }`}
                           >
                             {isSelected ? `✓ ${tag}` : tag}
@@ -1998,16 +2010,16 @@ function LeadDetailDrawerContent({
               <div className="flex flex-col gap-2">
                 {serviceLogs.length === 0 ? (
                   isCorruptedRemoteLogs ? (
-                    <div className="py-5 px-3.5 text-center text-xs text-amber-200 border border-amber-500/40 bg-amber-500/10 rounded-lg space-y-1.5">
-                      <p className="font-bold text-amber-300">
+                    <div className="py-5 px-3.5 text-center text-xs text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 rounded-lg space-y-1.5">
+                      <p className="font-bold text-amber-800 dark:text-amber-300">
                         Registros antigos incompatíveis na planilha
                       </p>
-                      <p className="text-[11px] text-zinc-300 leading-relaxed">
-                        Este lead possui registros antigos no formato <code className="font-mono text-amber-300">[object Object]</code>. Use <strong>Enviar tudo agora</strong> nas Configurações a partir de um aparelho que ainda exiba o histórico.
+                      <p className="text-[11px] text-amber-800 dark:text-zinc-300 leading-relaxed">
+                        Este lead possui registros antigos no formato <code className="font-mono text-amber-900 dark:text-amber-300">[object Object]</code>. Use <strong>Enviar tudo agora</strong> nas Configurações a partir de um aparelho que ainda exiba o histórico.
                       </p>
                     </div>
                   ) : (
-                    <div className="py-8 px-3 text-center text-xs text-zinc-300 border border-dashed border-[#2E2E38] rounded-lg">
+                    <div className="py-8 px-3 text-center text-xs text-slate-500 dark:text-zinc-300 border border-dashed border-slate-300 dark:border-[#2E2E38] rounded-lg">
                       Nenhum registro de atendimento realizado ainda. Use os botões de resultado rápido ou o campo de relato à esquerda para registrar o primeiro contato.
                     </div>
                   )
@@ -2015,11 +2027,11 @@ function LeadDetailDrawerContent({
                   serviceLogs.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-3 flex flex-col gap-1.5 text-xs"
+                      className="rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-3 flex flex-col gap-1.5 text-xs"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-300 border-b border-[#2E2E38] pb-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-300 border-b border-slate-200 dark:border-[#2E2E38] pb-1.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono tabular-nums text-emerald-400 font-bold whitespace-nowrap">
+                          <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">
                             {log.timestamp}
                           </span>
                           {log.contactType && (
@@ -2028,10 +2040,10 @@ function LeadDetailDrawerContent({
                               <span
                                 className={`font-bold whitespace-nowrap ${
                                   log.contactType === 'Ligação'
-                                    ? 'text-orange-400'
+                                    ? 'text-orange-600 dark:text-orange-400'
                                     : log.contactType === 'WhatsApp'
-                                      ? 'text-emerald-400'
-                                      : 'text-amber-300'
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : 'text-amber-700 dark:text-amber-300'
                                 }`}
                               >
                                 {log.contactType === 'Pessoal' ? 'Presencial' : log.contactType}
@@ -2044,26 +2056,28 @@ function LeadDetailDrawerContent({
                           onClick={() => handleDeleteServiceLog(log.id)}
                           aria-label={`Remover registro de ${log.timestamp}`}
                           title="Remover registro"
-                          className="text-zinc-300 hover:text-red-400 cursor-pointer p-0.5 shrink-0"
+                          className="text-slate-400 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 cursor-pointer p-0.5 shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                       {log.scheduledBadge && (
-                        <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-500/50 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-200">
+                        <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-300 dark:border-orange-500/50 bg-orange-50 dark:bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-200">
                           {log.scheduledBadge}
                         </div>
                       )}
-                      <p className="text-white whitespace-pre-wrap leading-relaxed">
+                      <p className="text-slate-800 dark:text-white whitespace-pre-wrap leading-relaxed">
                         {log.content}
                       </p>
-                      <div className="text-[11px] text-zinc-300">
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-300">
                         {log.targetStatus && (
                           <>
-                            Etapa: <span className="text-orange-300 font-semibold">{log.targetStatus}</span> ·{' '}
+                            Etapa: <span className="text-orange-700 dark:text-orange-300 font-semibold">{log.targetStatus}</span> ·{' '}
                           </>
                         )}
-                        <span>Por <strong className="text-white">{log.author}</strong></span>
+                        <span>
+                          Por <strong className="text-slate-900 dark:text-white">{log.author}</strong>
+                        </span>
                       </div>
                     </div>
                   ))
@@ -2077,10 +2091,10 @@ function LeadDetailDrawerContent({
               className={cardClass}
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   Informações Cadastrais
                 </h3>
-                <span className="text-[11px] text-[#E4E4E7]">
+                <span className="text-[11px] text-slate-500 dark:text-[#E4E4E7]">
                   Dados principais & faturamento
                 </span>
               </div>
@@ -2088,7 +2102,7 @@ function LeadDetailDrawerContent({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label htmlFor="ed-company" className={labelClass}>
-                    Nome da Empresa <span className="text-red-400">*</span>
+                    Nome da Empresa <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     id="ed-company"
@@ -2116,7 +2130,7 @@ function LeadDetailDrawerContent({
                     className={`${inputClass} cursor-pointer`}
                   >
                     {LEAD_STATUSES.map((st) => (
-                      <option key={st} value={st} className="bg-[#15151B] text-white">
+                      <option key={st} value={st} className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">
                         {st}
                       </option>
                     ))}
@@ -2134,7 +2148,7 @@ function LeadDetailDrawerContent({
                     className={`${inputClass} cursor-pointer`}
                   >
                     {Array.from(new Set([...teamMembers, draft.owner])).map((member) => (
-                      <option key={member} value={member} className="bg-[#15151B] text-white">
+                      <option key={member} value={member} className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">
                         {member}
                       </option>
                     ))}
@@ -2236,13 +2250,13 @@ function LeadDetailDrawerContent({
                 {/* Endereço Resumido: linha única com indicador de preenchido/pendente */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <label htmlFor="ed-client-address" className="text-xs font-semibold text-white truncate">
+                    <label htmlFor="ed-client-address" className="text-xs font-semibold text-slate-800 dark:text-white truncate">
                       Endereço Resumido
                     </label>
                     <span
                       data-testid="address-status-indicator"
                       className={`text-[11px] font-semibold whitespace-nowrap shrink-0 ${
-                        addressFilled ? 'text-emerald-400' : 'text-amber-300'
+                        addressFilled ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-300'
                       }`}
                     >
                       {addressFilled ? '✓ Preenchido' : 'Pendente'}
@@ -2263,12 +2277,12 @@ function LeadDetailDrawerContent({
         </div>
 
         {/* Fixed Bottom Bar (56px) */}
-        <footer className="min-h-[56px] shrink-0 px-3 sm:px-6 py-2.5 border-t border-[#2E2E38] bg-[#0D0D12] flex items-center justify-between gap-2 sm:gap-3">
+        <footer className="min-h-[56px] shrink-0 px-3 sm:px-6 py-2.5 border-t border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#0D0D12] flex items-center justify-between gap-2 sm:gap-3">
           {!confirmingDelete ? (
             <button
               type="button"
               onClick={() => setConfirmingDelete(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0" />
               <span className="sm:hidden">Excluir</span>
@@ -2289,7 +2303,7 @@ function LeadDetailDrawerContent({
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
-                className="text-xs font-medium text-[#E4E4E7] hover:text-white cursor-pointer px-2 whitespace-nowrap"
+                className="text-xs font-medium text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer px-2 whitespace-nowrap"
               >
                 Cancelar
               </button>
@@ -2300,7 +2314,7 @@ function LeadDetailDrawerContent({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 sm:px-4 py-2 rounded-lg border border-[#2E2E38] bg-[#15151B] text-xs font-semibold text-white hover:border-zinc-500 cursor-pointer transition-colors whitespace-nowrap"
+              className="px-3 sm:px-4 py-2 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#15151B] text-xs font-semibold text-slate-800 dark:text-white hover:border-slate-400 dark:hover:border-zinc-500 cursor-pointer transition-colors whitespace-nowrap"
             >
               <span className="sm:hidden">Fechar</span>
               <span className="hidden sm:inline">Cancelar / Fechar</span>
@@ -2319,17 +2333,17 @@ function LeadDetailDrawerContent({
       </form>
 
       {isCancellingMeeting && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#2E2E38] bg-[#15151B] p-5 shadow-2xl flex flex-col gap-4">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 dark:bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] p-5 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-400" />
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <XCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
                 <span>Cancelar Reunião — {draft.companyName}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsCancellingMeeting(false)}
-                className="text-[#E4E4E7] hover:text-white cursor-pointer"
+                className="text-slate-500 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2343,10 +2357,10 @@ function LeadDetailDrawerContent({
                   onChange={(e) => setCancelReason(e.target.value)}
                   className={`${inputClass} cursor-pointer`}
                 >
-                  <option value="Cliente desmarcou">Cliente desmarcou</option>
-                  <option value="Sem interesse">Sem interesse</option>
-                  <option value="Erro de agendamento">Erro de agendamento</option>
-                  <option value="Outro motivo">Outro motivo</option>
+                  <option value="Cliente desmarcou" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Cliente desmarcou</option>
+                  <option value="Sem interesse" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Sem interesse</option>
+                  <option value="Erro de agendamento" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Erro de agendamento</option>
+                  <option value="Outro motivo" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Outro motivo</option>
                 </select>
               </div>
 
@@ -2357,17 +2371,17 @@ function LeadDetailDrawerContent({
                   onChange={(e) => setCancelTargetStatus(e.target.value as LeadStatus)}
                   className={`${inputClass} cursor-pointer`}
                 >
-                  <option value="Interesse / Conversa">Interesse / Conversa</option>
-                  <option value="Perdido">Perdido</option>
+                  <option value="Interesse / Conversa" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Interesse / Conversa</option>
+                  <option value="Perdido" className="bg-white dark:bg-[#15151B] text-slate-900 dark:text-white">Perdido</option>
                 </select>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#2E2E38]">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-[#2E2E38]">
               <button
                 type="button"
                 onClick={() => setIsCancellingMeeting(false)}
-                className="px-3 py-2 rounded-lg border border-[#2E2E38] bg-[#0D0D12] text-xs font-semibold text-white hover:border-zinc-500 cursor-pointer"
+                className="px-3 py-2 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] text-xs font-semibold text-slate-800 dark:text-white hover:border-slate-400 dark:hover:border-zinc-500 cursor-pointer"
               >
                 Voltar
               </button>

@@ -211,23 +211,23 @@ export function ReminderAlertManager({
           aria-modal="true"
           aria-labelledby="startup-overdue-title"
           data-testid="overdue-startup-modal"
-          className="fixed inset-0 z-[65] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4"
+          className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/60 dark:bg-black/80 backdrop-blur-sm p-3 sm:p-4"
         >
-          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl border border-red-500/50 bg-[#15151B] shadow-2xl flex flex-col overflow-hidden text-white">
+          <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl border border-red-300 dark:border-red-500/50 bg-white dark:bg-[#15151B] shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-white transition-colors duration-200">
             {/* Header */}
-            <div className="px-5 py-4 border-b border-[#2E2E38] bg-[#0D0D12] flex items-start justify-between gap-3">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="h-9 w-9 rounded-lg bg-red-500/15 border border-red-500/45 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="h-5 w-5 text-red-400" />
+                <div className="h-9 w-9 rounded-lg bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/45 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
                 </div>
                 <div className="min-w-0">
                   <h2
                     id="startup-overdue-title"
-                    className="font-display text-base sm:text-lg font-bold text-white leading-tight"
+                    className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight"
                   >
                     Compromissos Atrasados ({totalOverdueCount})
                   </h2>
-                  <p className="text-xs text-[#E4E4E7] mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-[#E4E4E7] mt-0.5">
                     Ligações e reuniões vencidas aguardando ação imediata.
                   </p>
                 </div>
@@ -236,15 +236,15 @@ export function ReminderAlertManager({
                 type="button"
                 onClick={handleDismissStartup}
                 aria-label="Fechar alerta de atrasos"
-                className="p-1.5 rounded-lg border border-[#2E2E38] bg-[#15151B] text-[#E4E4E7] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] text-slate-600 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Partner Filter Pills */}
-            <div className="px-5 py-2.5 border-b border-[#2E2E38] bg-[#101016] flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#E4E4E7]">Filtrar por sócio:</span>
+            <div className="px-5 py-2.5 border-b border-slate-200 dark:border-[#2E2E38] bg-slate-100/70 dark:bg-[#101016] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#E4E4E7]">Filtrar por sócio:</span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -253,7 +253,7 @@ export function ReminderAlertManager({
                   className={`px-2.5 py-1 rounded-md border text-xs font-semibold cursor-pointer transition-colors ${
                     startupPartnerFilter === 'all'
                       ? 'bg-[#F97316] border-[#F97316] text-white'
-                      : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white'
+                      : 'bg-white dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   Todos ({totalOverdueCount})
@@ -270,7 +270,7 @@ export function ReminderAlertManager({
                       className={`px-2.5 py-1 rounded-md border text-xs font-semibold cursor-pointer transition-colors ${
                         active
                           ? 'bg-[#F97316] border-[#F97316] text-white'
-                          : 'bg-[#0D0D12] border-[#2E2E38] text-[#E4E4E7] hover:text-white'
+                          : 'bg-white dark:bg-[#0D0D12] border-slate-300 dark:border-[#2E2E38] text-slate-700 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {member} ({count})
@@ -283,9 +283,9 @@ export function ReminderAlertManager({
             {/* Overdue List */}
             <div className="flex-1 overflow-y-auto modal-scroll p-4 sm:p-5 flex flex-col gap-3">
               {overdueItems.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#2E2E38] bg-[#0D0D12] p-6 text-center text-xs text-[#E4E4E7]">
-                  Nenhum compromisso atrasado para <strong>{startupPartnerFilter}</strong>. Selecione{' '}
-                  <strong>Todos</strong> para ver os demais.
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-6 text-center text-xs text-slate-600 dark:text-[#E4E4E7]">
+                  Nenhum compromisso atrasado para <strong className="text-slate-900 dark:text-white">{startupPartnerFilter}</strong>. Selecione{' '}
+                  <strong className="text-slate-900 dark:text-white">Todos</strong> para ver os demais.
                 </div>
               ) : (
                 overdueItems.map((item) => {
@@ -294,24 +294,24 @@ export function ReminderAlertManager({
                     <div
                       key={item.key}
                       data-testid={`overdue-startup-item-${item.lead.id}`}
-                      className="rounded-xl border border-red-500/40 bg-[#0D0D12] p-3.5 flex flex-col gap-2.5"
+                      className="rounded-xl border border-red-200 dark:border-red-500/40 bg-red-50/40 dark:bg-[#0D0D12] p-3.5 flex flex-col gap-2.5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-display text-sm font-bold text-white truncate">
+                            <span className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
                               {item.lead.companyName}
                             </span>
-                            <span className="rounded border border-red-500/40 bg-red-950/60 px-1.5 py-0.5 text-[10px] font-bold text-red-200">
+                            <span className="rounded border border-red-200 dark:border-red-500/40 bg-red-100 dark:bg-red-950/60 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-200">
                               {item.entryType === 'meeting' ? 'Reunião' : 'Retorno'}
                             </span>
                           </div>
-                          <p className="text-xs text-[#E4E4E7] mt-0.5">
-                            Decisor: <strong className="text-white">{item.lead.contactName || 'Não informado'}</strong>
+                          <p className="text-xs text-slate-600 dark:text-[#E4E4E7] mt-0.5">
+                            Decisor: <strong className="text-slate-900 dark:text-white">{item.lead.contactName || 'Não informado'}</strong>
                             {item.lead.phone ? (
                               <>
                                 {' '}·{' '}
-                                <span className="font-mono tabular-nums text-orange-300 font-semibold">
+                                <span className="font-mono tabular-nums text-orange-700 dark:text-orange-300 font-semibold">
                                   {item.lead.phone}
                                 </span>
                               </>
@@ -320,17 +320,17 @@ export function ReminderAlertManager({
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-mono tabular-nums text-xs font-bold text-red-300">
+                          <div className="font-mono tabular-nums text-xs font-bold text-red-700 dark:text-red-300">
                             {formatDateBR(item.dateStr)}
                             {item.timeStr ? ` às ${item.timeStr}` : ''}
                           </div>
-                          <div className="text-[11px] text-[#E4E4E7]">
-                            Resp.: <strong className="text-white">{item.assignedPartner}</strong>
+                          <div className="text-[11px] text-slate-600 dark:text-[#E4E4E7]">
+                            Resp.: <strong className="text-slate-900 dark:text-white">{item.assignedPartner}</strong>
                           </div>
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#E4E4E7] bg-[#15151B] border border-[#2E2E38] rounded-lg px-2.5 py-1.5">
+                      <p className="text-xs text-slate-700 dark:text-[#E4E4E7] bg-white dark:bg-[#15151B] border border-slate-200 dark:border-[#2E2E38] rounded-lg px-2.5 py-1.5">
                         {item.reasonText}
                       </p>
 
@@ -363,9 +363,9 @@ export function ReminderAlertManager({
                           type="button"
                           data-testid={`startup-snooze-1h-${item.lead.id}`}
                           onClick={() => handleSnoozeItem(item, 60)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-sky-400 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] hover:border-sky-500 dark:hover:border-sky-400 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors"
                         >
-                          <Clock className="h-3.5 w-3.5 text-sky-400" />
+                          <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                           <span>Adiar +1h</span>
                         </button>
                       </div>
@@ -376,12 +376,12 @@ export function ReminderAlertManager({
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-[#2E2E38] bg-[#0D0D12] flex items-center justify-end">
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] flex items-center justify-end">
               <button
                 type="button"
                 data-testid="dismiss-startup-overdue-btn"
                 onClick={handleDismissStartup}
-                className="rounded-lg border border-[#2E2E38] bg-[#15151B] hover:border-zinc-400 px-4 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
+                className="rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] hover:border-slate-400 dark:hover:border-zinc-400 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors"
               >
                 Dispensar por agora
               </button>
@@ -404,18 +404,18 @@ export function ReminderAlertManager({
               <div
                 key={item.signature}
                 data-testid={`live-reminder-card-${item.lead.id}`}
-                className="rounded-2xl border-2 border-[#F97316] bg-[#15151B] shadow-2xl shadow-orange-950/50 p-4 flex flex-col gap-3 text-white"
+                className="rounded-2xl border-2 border-[#F97316] bg-white dark:bg-[#15151B] shadow-2xl shadow-slate-900/20 dark:shadow-orange-950/50 p-4 flex flex-col gap-3 text-slate-900 dark:text-white transition-colors duration-200"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="h-8 w-8 rounded-lg bg-[#F97316]/20 border border-[#F97316] flex items-center justify-center shrink-0 animate-pulse">
+                    <span className="h-8 w-8 rounded-lg bg-[#F97316]/15 dark:bg-[#F97316]/20 border border-[#F97316] flex items-center justify-center shrink-0 animate-pulse">
                       <BellRing className="h-4 w-4 text-[#F97316]" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-orange-400">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                         ⏰ HORA DE LIGAR / REUNIÃO AGORA
                       </div>
-                      <div className="font-display text-sm font-bold text-white truncate">
+                      <div className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
                         {item.lead.companyName}
                       </div>
                     </div>
@@ -428,31 +428,31 @@ export function ReminderAlertManager({
                         prev.filter((r) => r.signature !== item.signature)
                       )
                     }
-                    className="p-1 rounded-md text-[#E4E4E7] hover:text-white hover:bg-[#0D0D12] cursor-pointer"
+                    className="p-1 rounded-md text-slate-500 dark:text-[#E4E4E7] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#0D0D12] cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-[#2E2E38] bg-[#0D0D12] p-2.5 flex flex-col gap-1 text-xs">
+                <div className="rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-2.5 flex flex-col gap-1 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#E4E4E7]">
-                      Decisor: <strong className="text-white">{item.lead.contactName || 'Não informado'}</strong>
+                    <span className="text-slate-600 dark:text-[#E4E4E7]">
+                      Decisor: <strong className="text-slate-900 dark:text-white">{item.lead.contactName || 'Não informado'}</strong>
                     </span>
-                    <span className="font-mono tabular-nums font-bold text-orange-300 shrink-0">
+                    <span className="font-mono tabular-nums font-bold text-orange-600 dark:text-orange-300 shrink-0">
                       {item.timeStr}
                     </span>
                   </div>
                   {item.lead.phone && (
-                    <div className="font-mono tabular-nums text-xs font-semibold text-emerald-300">
+                    <div className="font-mono tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                       Tel: {item.lead.phone}
                     </div>
                   )}
-                  <div className="text-[#E4E4E7]">
-                    Motivo: <span className="text-white">{item.reasonText}</span>
+                  <div className="text-slate-600 dark:text-[#E4E4E7]">
+                    Motivo: <span className="text-slate-900 dark:text-white">{item.reasonText}</span>
                   </div>
-                  <div className="text-[11px] text-[#E4E4E7]">
-                    Responsável: <strong className="text-white">{item.assignedPartner}</strong>
+                  <div className="text-[11px] text-slate-600 dark:text-[#E4E4E7]">
+                    Responsável: <strong className="text-slate-900 dark:text-white">{item.assignedPartner}</strong>
                   </div>
                 </div>
 
@@ -486,7 +486,7 @@ export function ReminderAlertManager({
                     <button
                       type="button"
                       disabled
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] px-3 py-2 text-xs font-medium text-zinc-400 opacity-55 cursor-not-allowed"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-100 dark:bg-[#0D0D12] px-3 py-2 text-xs font-medium text-slate-400 dark:text-zinc-400 opacity-55 cursor-not-allowed"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       <span>Sem telefone</span>
@@ -497,9 +497,9 @@ export function ReminderAlertManager({
                     type="button"
                     data-testid={`live-reminder-snooze-15m-${item.lead.id}`}
                     onClick={() => handleSnoozeItem(item, 15)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#2E2E38] bg-[#0D0D12] hover:border-sky-400 px-3 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-sky-500 dark:hover:border-sky-400 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors"
                   >
-                    <Clock className="h-3.5 w-3.5 text-sky-400" />
+                    <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     <span>Adiar 15 min</span>
                   </button>
 
@@ -507,9 +507,9 @@ export function ReminderAlertManager({
                     type="button"
                     data-testid={`live-reminder-conclude-${item.lead.id}`}
                     onClick={() => handleConcludeItem(item)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/45 bg-emerald-600/20 hover:bg-emerald-600/35 px-3 py-2 text-xs font-semibold text-white cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/45 bg-emerald-50 dark:bg-emerald-600/20 hover:bg-emerald-100 dark:hover:bg-emerald-600/35 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-white cursor-pointer transition-colors"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Concluir</span>
                   </button>
                 </div>

@@ -35,32 +35,32 @@ const STAGE_COLUMN_STYLES: Record<
   }
 > = {
   'Para Prospectar': {
-    dotClass: 'bg-zinc-400',
-    topBorderClass: 'border-t-zinc-500',
+    dotClass: 'bg-slate-400 dark:bg-zinc-400',
+    topBorderClass: 'border-t-slate-400 dark:border-t-zinc-500',
   },
   'Interesse / Conversa': {
-    dotClass: 'bg-orange-400',
+    dotClass: 'bg-orange-500 dark:bg-orange-400',
     topBorderClass: 'border-t-orange-500',
   },
   'Agendados': {
-    dotClass: 'bg-sky-400',
+    dotClass: 'bg-sky-500 dark:bg-sky-400',
     topBorderClass: 'border-t-sky-500',
   },
   'Proposta Enviada': {
-    dotClass: 'bg-amber-400',
+    dotClass: 'bg-amber-500 dark:bg-amber-400',
     topBorderClass: 'border-t-amber-500',
   },
   'Fechado (Ganho)': {
-    dotClass: 'bg-emerald-400',
+    dotClass: 'bg-emerald-500 dark:bg-emerald-400',
     topBorderClass: 'border-t-emerald-500',
     collapsedLabel: 'FECHADO',
-    collapsedTextClass: 'text-emerald-400',
+    collapsedTextClass: 'text-emerald-700 dark:text-emerald-400',
   },
   'Perdido': {
-    dotClass: 'bg-red-400',
-    topBorderClass: 'border-t-red-500/70',
+    dotClass: 'bg-red-500 dark:bg-red-400',
+    topBorderClass: 'border-t-red-500/80 dark:border-t-red-500/70',
     collapsedLabel: 'PERDIDO',
-    collapsedTextClass: 'text-red-400',
+    collapsedTextClass: 'text-red-700 dark:text-red-400',
   },
 };
 
@@ -211,20 +211,23 @@ export function KanbanBoard({
     }
   };
 
+  const selectClass =
+    'w-full sm:w-auto min-w-0 rounded-md border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#070709] px-2 py-1 text-xs text-slate-900 dark:text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer';
+
   return (
     <section aria-label="Quadro Kanban de Prospecção" className="flex flex-col gap-2.5">
       {/* Faixa 2 — Barra Compacta: Funil (N) + Busca + Pílulas de Carteira + Dropdowns */}
-      <div className="rounded-xl border border-zinc-800/90 bg-[#101014] px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-2">
+      <div className="rounded-xl border border-slate-200 dark:border-zinc-800/90 bg-white dark:bg-[#101014] shadow-xs dark:shadow-none px-3 py-1.5 flex flex-wrap xl:flex-nowrap items-center gap-2 transition-colors duration-200">
         <div className="flex items-center gap-2 shrink-0 pr-0.5">
-          <h1 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-white whitespace-nowrap">
+          <h1 className="font-display text-sm sm:text-[15px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
             Funil{' '}
-            <span className="font-mono tabular-nums font-normal text-zinc-400">
+            <span className="font-mono tabular-nums font-normal text-slate-500 dark:text-zinc-400">
               ({hasActiveFilters ? `${visibleLeads.length}/${leads.length}` : leads.length})
             </span>
           </h1>
         </div>
 
-        <div className="hidden xl:block h-4 w-px bg-zinc-800 shrink-0" aria-hidden="true" />
+        <div className="hidden xl:block h-4 w-px bg-slate-200 dark:bg-zinc-800 shrink-0" aria-hidden="true" />
 
         {/* Pílulas rápidas de 1 clique por sócio (Filtro de Carteira) */}
         <div
@@ -239,8 +242,8 @@ export function KanbanBoard({
             aria-pressed={ownerFilter === 'all'}
             className={`px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               ownerFilter === 'all'
-                ? 'border-[#F97316] bg-[#F97316]/20 text-white font-semibold'
-                : 'border-zinc-800 bg-[#070709] text-zinc-300 hover:border-zinc-600 hover:text-white'
+                ? 'border-[#F97316] bg-[#F97316] text-white dark:bg-[#F97316]/20 dark:text-white font-semibold'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:text-slate-900 dark:border-zinc-800 dark:bg-[#070709] dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-white'
             }`}
           >
             Todos <span className="font-mono tabular-nums">({leads.length})</span>
@@ -257,8 +260,8 @@ export function KanbanBoard({
                 aria-pressed={active}
                 className={`px-2.5 py-1 rounded-full border text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'border-[#F97316] bg-[#F97316]/20 text-white font-semibold'
-                    : 'border-zinc-800 bg-[#070709] text-zinc-300 hover:border-zinc-600 hover:text-white'
+                    ? 'border-[#F97316] bg-[#F97316] text-white dark:bg-[#F97316]/20 dark:text-white font-semibold'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:text-slate-900 dark:border-zinc-800 dark:bg-[#070709] dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-white'
                 }`}
               >
                 {member} <span className="font-mono tabular-nums">({count})</span>
@@ -268,14 +271,14 @@ export function KanbanBoard({
         </div>
 
         <div className="relative flex-1 min-w-[180px]">
-          <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="h-3.5 w-3.5 text-slate-400 dark:text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar empresa, decisor, telefone..."
             aria-label="Buscar leads no funil"
-            className="w-full rounded-md border border-zinc-800 bg-[#070709] pl-8 pr-3 py-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+            className="w-full rounded-md border border-slate-300 dark:border-zinc-800 bg-slate-50 dark:bg-[#070709] pl-8 pr-3 py-1 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
           />
         </div>
 
@@ -284,7 +287,7 @@ export function KanbanBoard({
             aria-label="Filtrar por nicho"
             value={nicheFilter}
             onChange={(e) => setNicheFilter(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className={selectClass}
           >
             <option value="all">Nichos</option>
             {availableNiches.map((niche) => (
@@ -298,7 +301,7 @@ export function KanbanBoard({
             aria-label="Filtrar por follow-up"
             value={followUpFilter}
             onChange={(e) => setFollowUpFilter(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className={selectClass}
           >
             <option value="all">Follow-ups</option>
             <option value="overdue">Vencidos</option>
@@ -310,7 +313,7 @@ export function KanbanBoard({
             aria-label="Ordenar leads"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full sm:w-auto min-w-0 rounded-md border border-zinc-800 bg-[#070709] px-2 py-1 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+            className={selectClass}
           >
             <option value="priority">Prioridade</option>
             <option value="recent">Recentes</option>
@@ -324,7 +327,7 @@ export function KanbanBoard({
               onClick={clearFilters}
               aria-label="Limpar filtros"
               title="Limpar todos os filtros"
-              className="col-span-3 sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-md border border-zinc-800 bg-[#1A1A22] hover:border-zinc-600 px-2 py-1 text-xs font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="col-span-3 sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-md border border-slate-300 dark:border-zinc-800 bg-slate-100 dark:bg-[#1A1A22] hover:border-slate-400 dark:hover:border-zinc-600 px-2 py-1 text-xs font-medium text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
               <span>Limpar</span>
@@ -362,16 +365,16 @@ export function KanbanBoard({
                 onDrop={(e) => handleDrop(e, status)}
                 className={`w-[44px] min-w-[44px] shrink-0 min-h-[420px] rounded-xl border border-t-2 ${stageStyle.topBorderClass} py-3 px-1 flex flex-col items-center justify-start transition-colors duration-150 cursor-pointer ${
                   isDropTarget
-                    ? 'bg-orange-950/30 border-[#F97316]/60'
-                    : 'bg-zinc-900 border-zinc-800/80 hover:border-zinc-600'
+                    ? 'bg-orange-50 border-[#F97316] dark:bg-orange-950/30 dark:border-[#F97316]/60'
+                    : 'bg-[#ECEFF3] border-slate-200 hover:border-slate-300 dark:bg-zinc-900 dark:border-zinc-800/80 dark:hover:border-zinc-600'
                 }`}
               >
-                <ChevronLeft className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                <ChevronLeft className="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
                 <div className="flex-1 flex items-center justify-center py-4 w-full">
                   <span
                     style={{ writingMode: 'vertical-rl' }}
                     className={`rotate-180 shrink-0 whitespace-nowrap font-display text-xs font-bold tracking-widest select-none ${
-                      stageStyle.collapsedTextClass || 'text-zinc-300'
+                      stageStyle.collapsedTextClass || 'text-slate-700 dark:text-zinc-300'
                     }`}
                   >
                     {collapsedTitle}
@@ -390,14 +393,14 @@ export function KanbanBoard({
               onDrop={(e) => handleDrop(e, status)}
               className={`w-[310px] min-w-[310px] shrink-0 md:max-h-[calc(100vh-180px)] md:overflow-y-auto kanban-scroll rounded-xl border border-t-2 ${stageStyle.topBorderClass} flex flex-col transition-colors duration-150 ${
                 isDropTarget
-                  ? 'bg-orange-950/20 border-[#F97316]/60'
-                  : 'bg-[#101014] border-zinc-800/80'
+                  ? 'bg-orange-50/70 border-[#F97316] dark:bg-orange-950/20 dark:border-[#F97316]/60'
+                  : 'bg-[#ECEFF3] border-slate-200 dark:bg-[#101014] dark:border-zinc-800/80'
               }`}
             >
               {/* Sticky Stage Header */}
               <div
                 data-testid={`kanban-col-header-${status}`}
-                className="sticky top-0 z-20 bg-[#070709] px-3 py-2 border-b border-zinc-800/80 flex items-center justify-between gap-2 shrink-0"
+                className="sticky top-0 z-20 bg-slate-50/95 dark:bg-[#070709] backdrop-blur-xs px-3 py-2 border-b border-slate-200 dark:border-zinc-800/80 flex items-center justify-between gap-2 shrink-0"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -406,18 +409,18 @@ export function KanbanBoard({
                   />
                   <h2
                     title={status}
-                    className="font-display text-[13px] font-bold tracking-tight text-white truncate"
+                    className="font-display text-[13px] font-bold tracking-tight text-slate-900 dark:text-white truncate"
                   >
                     {status}
                   </h2>
-                  <span className="font-mono tabular-nums text-xs text-zinc-300 shrink-0">
+                  <span className="font-mono tabular-nums text-xs font-medium text-slate-600 dark:text-zinc-300 shrink-0">
                     {columnLeads.length}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   {columnTotalValue > 0 && (
-                    <span className="font-mono tabular-nums text-xs font-semibold text-zinc-200 whitespace-nowrap">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-slate-700 dark:text-zinc-200 whitespace-nowrap">
                       {formatCurrencyBRL(columnTotalValue)}
                     </span>
                   )}
@@ -426,7 +429,7 @@ export function KanbanBoard({
                     onClick={() => onOpenNewProspect(status)}
                     aria-label={`Adicionar prospect em ${status}`}
                     title={`Adicionar prospect em ${status}`}
-                    className="p-1 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                    className="p-1 rounded hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -436,7 +439,7 @@ export function KanbanBoard({
                       onClick={() => toggleColumnCollapsed(status)}
                       aria-label={`Recolher coluna ${status}`}
                       title={`Recolher ${status}`}
-                      className="p-1 rounded hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                      className="p-1 rounded hover:bg-slate-200 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       <ChevronsRight className="h-3.5 w-3.5" />
                     </button>
@@ -447,8 +450,8 @@ export function KanbanBoard({
               {/* Cards Stack */}
               <div className="p-2.5 flex flex-col gap-2 min-h-[160px]">
                 {columnLeads.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-zinc-800/80 bg-[#070709]/40 px-3 py-8 text-center">
-                    <p className="text-xs text-zinc-400">Nenhum lead nesta etapa</p>
+                  <div className="rounded-xl border border-dashed border-slate-300 dark:border-zinc-800/80 bg-white/70 dark:bg-[#070709]/40 px-3 py-8 text-center">
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">Nenhum lead nesta etapa</p>
                   </div>
                 ) : (
                   columnLeads.map((lead) => (

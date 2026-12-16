@@ -22,8 +22,26 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('bora_crm_theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#070709] text-zinc-100 antialiased selection:bg-[#F97316]/30 selection:text-orange-100">
+  <body class="bg-[#F4F5F7] dark:bg-[#070709] text-slate-900 dark:text-zinc-100 antialiased selection:bg-[#F97316]/30 selection:text-orange-950 dark:selection:text-orange-100">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
