@@ -101,6 +101,8 @@ function mergeRemoteSettings(
   };
 }
 
+export type SheetsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
 export function useCrmStore() {
   const [leads, setLeads] = useState<Lead[]>(loadInitialLeads);
   const [initialSettingsState] = useState(loadInitialSettingsState);
@@ -111,10 +113,12 @@ export function useCrmStore() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isSavingToSheets, setIsSavingToSheets] = useState(false);
+  const [sheetsSaveStatus, setSheetsSaveStatus] = useState<SheetsSaveStatus>('idle');
   const [corruptedRemoteLogIds, setCorruptedRemoteLogIds] = useState<Set<string>>(() => new Set());
 
   const isSyncingRef = useRef(false);
   const isSavingRef = useRef(false);
+  const sheetsSaveStatusTimerRef = useRef<number | null>(null);
   const lastLocalMutationAtRef = useRef(0);
   const lastOpenRefreshAtRef = useRef(0);
   const leadsRef = useRef<Lead[]>(leads);
@@ -180,13 +184,26 @@ export function useCrmStore() {
     }
   }, [partnerConfirmed, settings]);
 
+  useEffect(() => {
+    return () => {
+      if (sheetsSaveStatusTimerRef.current !== null) {
+        window.clearTimeout(sheetsSaveStatusTimerRef.current);
+      }
+    };
+  }, []);
+
   const syncInBackground = useCallback(
     (url: string, payload: SyncActionPayload): Promise<void> => {
       if (!isValidAppsScriptUrl(url)) return Promise.resolve();
 
       const run = async () => {
+        if (sheetsSaveStatusTimerRef.current !== null) {
+          window.clearTimeout(sheetsSaveStatusTimerRef.current);
+          sheetsSaveStatusTimerRef.current = null;
+        }
         isSavingRef.current = true;
         setIsSavingToSheets(true);
+        setSheetsSaveStatus('saving');
         try {
           let payloadToSend = payload;
           if (payload.action === 'update') {
@@ -254,7 +271,13 @@ export function useCrmStore() {
 
           lastLocalMutationAtRef.current = Date.now();
           setSettings((prev) => ({ ...prev, lastSyncedAt: new Date().toISOString() }));
+          setSheetsSaveStatus('saved');
+          sheetsSaveStatusTimerRef.current = window.setTimeout(() => {
+            setSheetsSaveStatus((cur) => (cur === 'saved' ? 'idle' : cur));
+            sheetsSaveStatusTimerRef.current = null;
+          }, 7000);
         } catch (err) {
+          setSheetsSaveStatus('error');
           const msg = err instanceof Error ? err.message : 'Falha na conexão';
           if (
             payload.action === 'syncSettings' &&
@@ -562,7 +585,9 @@ export function useCrmStore() {
       setSettings((prev) => ({ ...prev, activeUser: user }));
       setPartnerConfirmed(true);
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, user, false);
+        void silentRefreshFromSheets(settings.appsScriptUrl, user, false, {
+          ignoreGrace: true,
+        });
       }
     },
     [settings.appsScriptUrl, silentRefreshFromSheets]
@@ -574,7 +599,9 @@ export function useCrmStore() {
       setPartnerConfirmed(true);
       pushToast(`Operando como ${partner}!`, 'success');
       if (isValidAppsScriptUrl(settings.appsScriptUrl)) {
-        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false);
+        void silentRefreshFromSheets(settings.appsScriptUrl, partner, false, {
+          ignoreGrace: true,
+        });
       }
     },
     [pushToast, settings.appsScriptUrl, silentRefreshFromSheets]
@@ -849,6 +876,7 @@ export function useCrmStore() {
     isConnected,
     isSyncing,
     isSavingToSheets,
+    sheetsSaveStatus,
     corruptedRemoteLogIds,
     toasts,
     dismissToast,

@@ -68,6 +68,8 @@ import {
 import { formatCpfCnpjMask } from '../utils/proposalLogic';
 import { LeadProposalContractCard } from './LeadProposalContractCard';
 
+import type { SheetsSaveStatus } from '../hooks/useCrmStore';
+
 interface LeadDetailDrawerProps {
   lead: Lead | null;
   teamMembers: [string, string];
@@ -77,6 +79,7 @@ interface LeadDetailDrawerProps {
   isConnected?: boolean;
   isSyncing?: boolean;
   isSavingToSheets?: boolean;
+  sheetsSaveStatus?: SheetsSaveStatus;
   isCorruptedRemoteLogs?: boolean;
   onRefreshFromSheets?: () => void;
   onClose: () => void;
@@ -169,6 +172,7 @@ function LeadDetailDrawerContent({
   isConnected = false,
   isSyncing = false,
   isSavingToSheets = false,
+  sheetsSaveStatus = 'idle',
   isCorruptedRemoteLogs = false,
   onRefreshFromSheets,
   onClose,
@@ -213,6 +217,7 @@ function LeadDetailDrawerContent({
 
   const lastLeadIdRef = useRef<string | null>(null);
   const isNotesDirtyRef = useRef(false);
+  const isBriefingDirtyRef = useRef(false);
   const isStatusDirtyRef = useRef(false);
   const isDetailsDirtyRef = useRef(false);
   const nextCallDateInputRef = useRef<HTMLInputElement | null>(null);
@@ -223,6 +228,7 @@ function LeadDetailDrawerContent({
     if (!lead) {
       lastLeadIdRef.current = null;
       isNotesDirtyRef.current = false;
+      isBriefingDirtyRef.current = false;
       isStatusDirtyRef.current = false;
       isDetailsDirtyRef.current = false;
       setDraft(null);
@@ -235,6 +241,7 @@ function LeadDetailDrawerContent({
     if (lastLeadIdRef.current !== lead.id) {
       lastLeadIdRef.current = lead.id;
       isNotesDirtyRef.current = false;
+      isBriefingDirtyRef.current = false;
       isStatusDirtyRef.current = false;
       isDetailsDirtyRef.current = false;
       setDraft(hydrated);
@@ -266,19 +273,30 @@ function LeadDetailDrawerContent({
       if (!prev || prev.id !== lead.id) {
         return hydrated;
       }
-      if (isDetailsDirtyRef.current || isNotesDirtyRef.current || isStatusDirtyRef.current) {
+      if (
+        isDetailsDirtyRef.current ||
+        isNotesDirtyRef.current ||
+        isBriefingDirtyRef.current ||
+        isStatusDirtyRef.current
+      ) {
         return {
           ...prev,
           serviceLogs: hydrated.serviceLogs,
           callCount: hydrated.callCount,
           updatedAt: hydrated.updatedAt,
           notes: isNotesDirtyRef.current ? prev.notes : hydrated.notes,
+          websiteOrSocial: isBriefingDirtyRef.current
+            ? prev.websiteOrSocial
+            : hydrated.websiteOrSocial,
           status: isStatusDirtyRef.current ? prev.status : hydrated.status,
         };
       }
       return {
         ...hydrated,
         notes: isNotesDirtyRef.current ? prev.notes : hydrated.notes,
+        websiteOrSocial: isBriefingDirtyRef.current
+          ? prev.websiteOrSocial
+          : hydrated.websiteOrSocial,
         status: isStatusDirtyRef.current ? prev.status : hydrated.status,
       };
     });
@@ -324,6 +342,7 @@ function LeadDetailDrawerContent({
 
   const commitImmediateUpdate = (nextDraft: Lead, toastLabel: string) => {
     isNotesDirtyRef.current = false;
+    isBriefingDirtyRef.current = false;
     isStatusDirtyRef.current = false;
     isDetailsDirtyRef.current = false;
     setDraft(nextDraft);
@@ -673,6 +692,7 @@ function LeadDetailDrawerContent({
       : baseDraft;
 
     isNotesDirtyRef.current = false;
+    isBriefingDirtyRef.current = false;
     isStatusDirtyRef.current = false;
     isDetailsDirtyRef.current = false;
     onSave(finalDraft, 'Alterações salvas!');
@@ -1862,18 +1882,41 @@ function LeadDetailDrawerContent({
                     Histórico Unificado de Atendimentos
                   </h3>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {isSavingToSheets && (
-                    <span className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold whitespace-nowrap">
-                      Salvando...
-                    </span>
-                  )}
-                  <span className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  {(() => {
+                    const isSavingNow = isSavingToSheets || sheetsSaveStatus === 'saving';
+                    const isSavedNow = !isSavingNow && isConnected && sheetsSaveStatus === 'saved';
+                    const isErrorNow = !isSavingNow && isConnected && sheetsSaveStatus === 'error';
+                    if (!isSavingNow && !isSavedNow && !isErrorNow) return null;
+                    return (
+                      <span
+                        data-testid="sheets-sync-feedback"
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                          isSavingNow
+                            ? 'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/45 dark:bg-orange-950/30 dark:text-orange-300'
+                            : isSavedNow
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/45 dark:bg-emerald-950/30 dark:text-emerald-300'
+                              : 'border-red-300 bg-red-50 text-red-800 dark:border-red-500/45 dark:bg-red-950/30 dark:text-red-300'
+                        }`}
+                      >
+                        {isSavingNow
+                          ? 'Sincronizando com planilha...'
+                          : isSavedNow
+                            ? '✓ Salvo e compartilhado'
+                            : 'Erro ao sincronizar'}
+                      </span>
+                    );
+                  })()}
+                  <span
+                    data-testid="unified-history-count"
+                    className="text-xs font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap"
+                  >
                     {serviceLogs.length} {serviceLogs.length === 1 ? 'registro' : 'registros'}
                   </span>
                   {isConnected && onRefreshFromSheets && (
                     <button
                       type="button"
+                      data-testid="refresh-lead-sheets-btn"
                       onClick={onRefreshFromSheets}
                       disabled={isSyncing || isSavingToSheets}
                       className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] hover:border-slate-400 dark:hover:border-zinc-500 disabled:opacity-50 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-white cursor-pointer transition-colors"
@@ -1911,7 +1954,20 @@ function LeadDetailDrawerContent({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setIsEditingBriefing(false)}
+                        onClick={() => {
+                          isNotesDirtyRef.current = false;
+                          isBriefingDirtyRef.current = false;
+                          setDraft((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  websiteOrSocial: lead.websiteOrSocial,
+                                  notes: lead.notes,
+                                }
+                              : prev
+                          );
+                          setIsEditingBriefing(false);
+                        }}
                         className="rounded-md border border-slate-300 dark:border-[#2E2E38] bg-white dark:bg-[#15151B] px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                       >
                         Cancelar
@@ -1960,11 +2016,20 @@ function LeadDetailDrawerContent({
                             key={tag}
                             type="button"
                             aria-pressed={isSelected}
-                            onClick={() =>
-                              updateDraftFields({
-                                websiteOrSocial: toggleDiagnosticTag(draft.websiteOrSocial, tag),
-                              })
-                            }
+                            onClick={() => {
+                              isBriefingDirtyRef.current = true;
+                              setDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      websiteOrSocial: toggleDiagnosticTag(
+                                        prev.websiteOrSocial,
+                                        tag
+                                      ),
+                                    }
+                                  : prev
+                              );
+                            }}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border cursor-pointer transition-colors ${
                               isSelected
                                 ? 'bg-orange-100 dark:bg-orange-500/20 border-[#F97316] text-orange-900 dark:text-white'
@@ -1979,24 +2044,34 @@ function LeadDetailDrawerContent({
 
                     <input
                       type="text"
+                      data-testid="briefing-diagnostic-input"
                       value={parsedDiagnostic.customText}
-                      onChange={(e) =>
-                        updateDraftFields({
-                          websiteOrSocial: composeDiagnosticValue(
-                            parsedDiagnostic.selectedTags,
-                            e.target.value
-                          ),
-                        })
-                      }
+                      onChange={(e) => {
+                        isBriefingDirtyRef.current = true;
+                        const nextText = e.target.value;
+                        setDraft((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                websiteOrSocial: composeDiagnosticValue(
+                                  parseDiagnosticValue(prev.websiteOrSocial).selectedTags,
+                                  nextText
+                                ),
+                              }
+                            : prev
+                        );
+                      }}
                       placeholder="Observação complementar de diagnóstico..."
                       className={inputClass}
                     />
 
                     <textarea
                       rows={3}
+                      data-testid="briefing-notes-textarea"
                       value={draft.notes}
                       onChange={(e) => {
                         isNotesDirtyRef.current = true;
+                        isBriefingDirtyRef.current = true;
                         setDraft({ ...draft, notes: e.target.value });
                       }}
                       placeholder="Briefing inicial e anotações compartilhadas entre os sócios..."
@@ -2024,63 +2099,81 @@ function LeadDetailDrawerContent({
                     </div>
                   )
                 ) : (
-                  serviceLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-3 flex flex-col gap-1.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-300 border-b border-slate-200 dark:border-[#2E2E38] pb-1.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">
-                            {log.timestamp}
-                          </span>
-                          {log.contactType && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span
-                                className={`font-bold whitespace-nowrap ${
-                                  log.contactType === 'Ligação'
-                                    ? 'text-orange-600 dark:text-orange-400'
-                                    : log.contactType === 'WhatsApp'
-                                      ? 'text-emerald-700 dark:text-emerald-400'
-                                      : 'text-amber-700 dark:text-amber-300'
-                                }`}
-                              >
-                                {log.contactType === 'Pessoal' ? 'Presencial' : log.contactType}
+                  serviceLogs.map((log) => {
+                    const authorName = log.author?.trim() || 'Sócio';
+                    const isClaudio = authorName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'claudio';
+                    const isElis = authorName.toLowerCase() === 'elis';
+                    const authorBadgeClass = isClaudio
+                      ? 'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/45 dark:bg-orange-500/15 dark:text-orange-200'
+                      : isElis
+                        ? 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-500/45 dark:bg-sky-500/15 dark:text-sky-200'
+                        : 'border-slate-300 bg-white text-slate-800 dark:border-zinc-700 dark:bg-[#15151B] dark:text-zinc-200';
+                    return (
+                      <div
+                        key={log.id}
+                        data-testid={`history-log-item-${log.id}`}
+                        className="rounded-lg border border-slate-200 dark:border-[#2E2E38] bg-slate-50 dark:bg-[#0D0D12] p-3 flex flex-col gap-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-300 border-b border-slate-200 dark:border-[#2E2E38] pb-1.5">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap">
+                              {log.timestamp}
+                            </span>
+                            {log.contactType && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span
+                                  className={`font-bold whitespace-nowrap ${
+                                    log.contactType === 'Ligação'
+                                      ? 'text-orange-600 dark:text-orange-400'
+                                      : log.contactType === 'WhatsApp'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-amber-700 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {log.contactType === 'Pessoal' ? 'Presencial' : log.contactType}
+                                </span>
+                              </>
+                            )}
+                            <span
+                              data-testid="history-log-author-badge"
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${authorBadgeClass}`}
+                            >
+                              <span aria-hidden="true">👤</span>
+                              <span>{authorName}</span>
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteServiceLog(log.id)}
+                            aria-label={`Remover registro de ${log.timestamp}`}
+                            title="Remover registro"
+                            className="text-slate-400 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 cursor-pointer p-0.5 shrink-0"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        {log.scheduledBadge && (
+                          <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-300 dark:border-orange-500/50 bg-orange-50 dark:bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-200">
+                            {log.scheduledBadge}
+                          </div>
+                        )}
+                        <p className="text-slate-800 dark:text-white whitespace-pre-wrap leading-relaxed">
+                          {log.content}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-300">
+                          {log.targetStatus && (
+                            <span>
+                              Etapa:{' '}
+                              <span className="text-orange-700 dark:text-orange-300 font-semibold">
+                                {log.targetStatus}
                               </span>
-                            </>
+                            </span>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteServiceLog(log.id)}
-                          aria-label={`Remover registro de ${log.timestamp}`}
-                          title="Remover registro"
-                          className="text-slate-400 dark:text-zinc-300 hover:text-red-600 dark:hover:text-red-400 cursor-pointer p-0.5 shrink-0"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
                       </div>
-                      {log.scheduledBadge && (
-                        <div className="inline-flex items-center gap-1.5 self-start rounded-md border border-orange-300 dark:border-orange-500/50 bg-orange-50 dark:bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-200">
-                          {log.scheduledBadge}
-                        </div>
-                      )}
-                      <p className="text-slate-800 dark:text-white whitespace-pre-wrap leading-relaxed">
-                        {log.content}
-                      </p>
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-300">
-                        {log.targetStatus && (
-                          <>
-                            Etapa: <span className="text-orange-700 dark:text-orange-300 font-semibold">{log.targetStatus}</span> ·{' '}
-                          </>
-                        )}
-                        <span>
-                          Por <strong className="text-slate-900 dark:text-white">{log.author}</strong>
-                        </span>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </section>

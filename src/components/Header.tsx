@@ -12,6 +12,7 @@ import {
   Table2,
   UserCheck,
 } from 'lucide-react';
+import type { SheetsSaveStatus } from '../hooks/useCrmStore';
 import { AgencySettings, AppView } from '../types/crm';
 import { getThemeToggleMeta, ThemeMode } from '../utils/themeLogic';
 
@@ -24,6 +25,7 @@ interface HeaderProps {
   isConnected: boolean;
   isSyncing: boolean;
   isSavingToSheets?: boolean;
+  sheetsSaveStatus?: SheetsSaveStatus;
   isSoundMuted?: boolean;
   onToggleSoundMute?: () => void;
   onChangeActiveUser: (user: string) => void;
@@ -49,6 +51,7 @@ export function Header({
   isConnected,
   isSyncing,
   isSavingToSheets = false,
+  sheetsSaveStatus = 'idle',
   isSoundMuted = false,
   onToggleSoundMute,
   onChangeActiveUser,
@@ -149,42 +152,64 @@ export function Header({
 
             {/* Sync status + refresh */}
             <div className="hidden sm:flex items-center gap-1.5">
-              <span
-                title={
-                  isSavingToSheets
-                    ? 'Enviando alterações para o Google Sheets...'
-                    : isConnected
-                      ? 'Sincronização automática em tempo real ativada'
-                      : 'Modo Local'
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
-                  isSavingToSheets
-                    ? 'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/50 dark:bg-orange-950/30 dark:text-orange-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-zinc-800 dark:bg-[#09090B] dark:text-zinc-300'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isSavingToSheets
-                      ? 'bg-[#F97316] animate-pulse'
-                      : isConnected
-                        ? 'bg-emerald-500 dark:bg-emerald-400'
-                        : 'bg-slate-400 dark:bg-zinc-500'
-                  }`}
-                />
-                <span>
-                  {isSavingToSheets
-                    ? 'Salvando...'
-                    : isConnected
-                      ? (
-                        <>
-                          <span className="hidden 2xl:inline">Planilha </span>Conectada
-                        </>
-                      )
-                      : 'Modo Local'}
-                </span>
-              </span>
+              {(() => {
+                const isSavingNow = isSavingToSheets || sheetsSaveStatus === 'saving';
+                const isSavedNow = !isSavingNow && isConnected && sheetsSaveStatus === 'saved';
+                const isErrorNow = !isSavingNow && isConnected && sheetsSaveStatus === 'error';
+                return (
+                  <span
+                    data-testid="header-sheets-sync-status"
+                    title={
+                      isSavingNow
+                        ? 'Sincronizando com planilha...'
+                        : isSavedNow
+                          ? 'Salvo e compartilhado com os sócios na planilha'
+                          : isErrorNow
+                            ? 'Erro ao sincronizar com a planilha'
+                            : isConnected
+                              ? 'Sincronização automática em tempo real ativada'
+                              : 'Modo Local'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
+                      isSavingNow
+                        ? 'border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/50 dark:bg-orange-950/30 dark:text-orange-200'
+                        : isSavedNow
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/45 dark:bg-emerald-950/30 dark:text-emerald-200'
+                          : isErrorNow
+                            ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-500/45 dark:bg-red-950/30 dark:text-red-200'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-zinc-800 dark:bg-[#09090B] dark:text-zinc-300'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        isSavingNow
+                          ? 'bg-[#F97316] animate-pulse'
+                          : isErrorNow
+                            ? 'bg-red-500 dark:bg-red-400'
+                            : isConnected
+                              ? 'bg-emerald-500 dark:bg-emerald-400'
+                              : 'bg-slate-400 dark:bg-zinc-500'
+                      }`}
+                    />
+                    <span>
+                      {isSavingNow
+                        ? 'Sincronizando com planilha...'
+                        : isSavedNow
+                          ? '✓ Salvo e compartilhado'
+                          : isErrorNow
+                            ? 'Erro ao sincronizar'
+                            : isConnected
+                              ? (
+                                <>
+                                  <span className="hidden 2xl:inline">Planilha </span>Conectada
+                                </>
+                              )
+                              : 'Modo Local'}
+                    </span>
+                  </span>
+                );
+              })()}
               {isConnected && (
                 <button
                   type="button"

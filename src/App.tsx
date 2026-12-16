@@ -59,6 +59,7 @@ export default function App() {
     isConnected,
     isSyncing,
     isSavingToSheets,
+    sheetsSaveStatus,
     corruptedRemoteLogIds,
     toasts,
     dismissToast,
@@ -304,6 +305,7 @@ export default function App() {
         isConnected={isConnected}
         isSyncing={isSyncing}
         isSavingToSheets={isSavingToSheets}
+        sheetsSaveStatus={sheetsSaveStatus}
         isSoundMuted={isSoundMuted}
         onToggleSoundMute={handleToggleSoundMute}
         onChangeActiveUser={setActiveUser}
@@ -446,6 +448,7 @@ export default function App() {
         isConnected={isConnected}
         isSyncing={isSyncing}
         isSavingToSheets={isSavingToSheets}
+        sheetsSaveStatus={sheetsSaveStatus}
         isCorruptedRemoteLogs={selectedLead ? corruptedRemoteLogIds.has(selectedLead.id) : false}
         onRefreshFromSheets={() => {
           void refreshLeadNow();

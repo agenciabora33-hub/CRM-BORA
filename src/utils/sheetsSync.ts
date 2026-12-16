@@ -1,5 +1,10 @@
 import { Lead } from '../types/crm';
-import { DEFAULT_PROTOTYPE_CHECKLIST, normalizeLeadFromRemote } from './crmLogic';
+import {
+  computeLeadInteractionStats,
+  DEFAULT_PROTOTYPE_CHECKLIST,
+  extractRawServiceLogsField,
+  normalizeLeadFromRemote,
+} from './crmLogic';
 
 export interface RemoteAgencySettings {
   companyName?: string;
@@ -256,6 +261,7 @@ function fetchWorkspaceViaJsonp(url: string): Promise<SheetsGetResponse> {
 
 export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
   const logs = Array.isArray(lead.serviceLogs) ? [...lead.serviceLogs] : [];
+  const stats = computeLeadInteractionStats(lead);
   let serializedLogs = JSON.stringify(logs);
   while (serializedLogs.length > 48000 && logs.length > 1) {
     logs.pop();
@@ -263,6 +269,12 @@ export function serializeLeadForSheets(lead: Lead): Record<string, unknown> {
   }
   return {
     ...lead,
+    notes: lead.notes || '',
+    websiteOrSocial: lead.websiteOrSocial || '',
+    callCount: Math.max(Number(lead.callCount) || 0, stats.total),
+    whatsappCount: stats.whatsappCount,
+    inPersonCount: stats.personalCount,
+    updatedAt: lead.updatedAt || new Date().toISOString(),
     meetingTime: lead.meetingTime || '',
     meetingFormat: lead.meetingFormat || 'Online / Meet',
     meetingUrl: lead.meetingUrl || '',
@@ -305,11 +317,9 @@ export function serializePayloadForSheets(payload: SyncActionPayload): Record<st
   return payload as unknown as Record<string, unknown>;
 }
 
-function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string): SheetsFetchResult {
+export function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string): SheetsFetchResult {
   const rawLeads = Array.isArray(data.leads) ? data.leads : [];
-  const hasServiceLogsColumn = rawLeads.some((item) =>
-    Object.prototype.hasOwnProperty.call(item, 'serviceLogs')
-  );
+  const hasServiceLogsColumn = rawLeads.some((item) => extractRawServiceLogsField(item).hasColumn);
   const hasMeetingColumns = rawLeads.some(
     (item) =>
       Object.prototype.hasOwnProperty.call(item, 'prototypeStatus') ||
@@ -332,11 +342,12 @@ function parseWorkspaceResponse(data: SheetsGetResponse, fallbackOwner: string):
   const unparsedServiceLogIds: string[] = [];
   const leads = rawLeads.map((item) => {
     const normalized = normalizeLeadFromRemote(item, fallbackOwner);
-    const rawLogs = item.serviceLogs;
+    const rawLogs = extractRawServiceLogsField(item).value;
     if (
       typeof rawLogs === 'string' &&
       rawLogs.trim() !== '' &&
       rawLogs.trim() !== '[]' &&
+      /^\[object Object\]/i.test(rawLogs.trim()) &&
       (normalized.serviceLogs?.length ?? 0) === 0
     ) {
       unparsedServiceLogIds.push(normalized.id);

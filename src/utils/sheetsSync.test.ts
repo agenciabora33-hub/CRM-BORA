@@ -6,6 +6,7 @@ import {
   formatDirectFetchError,
   isValidAppsScriptUrl,
   normalizeRemoteSettings,
+  parseWorkspaceResponse,
   serializePayloadForSheets,
   validateAppsScriptUrl,
 } from './sheetsSync';
@@ -70,6 +71,12 @@ test('APPS_SCRIPT_CODE supports JSONP callback, header migration, serviceLogs, a
   assert.match(APPS_SCRIPT_CODE, /'meetingTime'/);
   assert.match(APPS_SCRIPT_CODE, /'prototypeStatus'/);
   assert.match(APPS_SCRIPT_CODE, /'prototypeChecklist'/);
+  assert.match(APPS_SCRIPT_CODE, /'whatsappCount'/);
+  assert.match(APPS_SCRIPT_CODE, /'inPersonCount'/);
+  assert.match(APPS_SCRIPT_CODE, /HEADER_ALIASES/);
+  assert.match(APPS_SCRIPT_CODE, /resolveCanonicalField/);
+  assert.match(APPS_SCRIPT_CODE, /history_json/);
+  assert.match(APPS_SCRIPT_CODE, /anotacoes/);
 });
 
 test('serializePayloadForSheets encodes serviceLogs as JSON string for create, update, and syncAll', () => {
@@ -106,19 +113,77 @@ test('serializePayloadForSheets encodes serviceLogs as JSON string for create, u
   };
 
   const updatePayload = serializePayloadForSheets({ action: 'update', lead }) as {
-    lead: { serviceLogs: unknown; prototypeChecklist: unknown };
+    lead: {
+      serviceLogs: unknown;
+      prototypeChecklist: unknown;
+      notes: string;
+      websiteOrSocial: string;
+      callCount: number;
+      whatsappCount: number;
+      inPersonCount: number;
+      updatedAt: string;
+    };
   };
   assert.equal(typeof updatePayload.lead.serviceLogs, 'string');
   assert.equal(typeof updatePayload.lead.prototypeChecklist, 'string');
+  assert.equal(updatePayload.lead.notes, 'Anotação de teste');
+  assert.equal(updatePayload.lead.callCount, 1);
+  assert.equal(updatePayload.lead.whatsappCount, 1);
+  assert.equal(updatePayload.lead.inPersonCount, 0);
+  assert.equal(updatePayload.lead.updatedAt, '2026-11-24T12:00:00.000Z');
   assert.doesNotMatch(String(updatePayload.lead.serviceLogs), /\[object Object\]/);
   assert.doesNotMatch(String(updatePayload.lead.prototypeChecklist), /\[object Object\]/);
   const parsed = JSON.parse(String(updatePayload.lead.serviceLogs));
   assert.equal(parsed[0].author, 'Elis');
 
   const syncAllPayload = serializePayloadForSheets({ action: 'syncAll', leads: [lead] }) as {
-    leads: Array<{ serviceLogs: unknown; prototypeChecklist: unknown }>;
+    leads: Array<{ serviceLogs: unknown; prototypeChecklist: unknown; whatsappCount: number }>;
   };
   assert.equal(typeof syncAllPayload.leads[0].serviceLogs, 'string');
   assert.equal(typeof syncAllPayload.leads[0].prototypeChecklist, 'string');
+  assert.equal(syncAllPayload.leads[0].whatsappCount, 1);
 });
+
+test('parseWorkspaceResponse handles aliased/case-insensitive history columns and detects corrupted cells safely', () => {
+  const workspace = parseWorkspaceResponse(
+    {
+      ok: true,
+      leads: [
+        {
+          id: 'lead-shared-1',
+          companyName: 'Auto Center Bora',
+          owner: 'Cláudio',
+          History_JSON: JSON.stringify([
+            {
+              id: 'log-c1',
+              timestamp: '12/12/2026 09:30',
+              author: 'Cláudio',
+              contactType: 'Ligação',
+              content: 'Contato inicial feito',
+              targetStatus: 'Interesse / Conversa',
+            },
+          ]),
+          anotacoes: 'Briefing inicial importante',
+          diagnostico: 'Sem Site',
+          updatedAt: '2026-12-12T09:30:00.000Z',
+        },
+        {
+          id: 'lead-corrupted-1',
+          companyName: 'Loja Corrompida',
+          History_JSON: '[object Object]',
+        },
+      ],
+    },
+    'Elis'
+  );
+
+  assert.equal(workspace.hasServiceLogsColumn, true);
+  assert.equal(workspace.leads.length, 2);
+  assert.equal(workspace.leads[0].serviceLogs?.length, 1);
+  assert.equal(workspace.leads[0].serviceLogs?.[0].author, 'Cláudio');
+  assert.equal(workspace.leads[0].notes, 'Briefing inicial importante');
+  assert.equal(workspace.leads[0].websiteOrSocial, 'Sem Site');
+  assert.deepEqual(workspace.unparsedServiceLogIds, ['lead-corrupted-1']);
+});
+
 

@@ -22,6 +22,8 @@ const HEADERS = [
   'niche',
   'status',
   'callCount',
+  'whatsappCount',
+  'inPersonCount',
   'estimatedValue',
   'nextFollowUp',
   'notes',
@@ -50,6 +52,56 @@ const HEADERS = [
   'customLinks'
 ];
 
+const HEADER_ALIASES = {
+  history: 'serviceLogs',
+  historico: 'serviceLogs',
+  history_json: 'serviceLogs',
+  historico_json: 'serviceLogs',
+  interactions: 'serviceLogs',
+  logs: 'serviceLogs',
+  anotacoes: 'notes',
+  observacoes: 'notes',
+  briefing: 'notes',
+  diagnosis: 'websiteOrSocial',
+  diagnostico: 'websiteOrSocial',
+  ligacoes: 'callCount',
+  presencialcount: 'inPersonCount',
+  responsavel: 'owner',
+  empresa: 'companyName',
+  decisor: 'contactName',
+  telefone: 'phone',
+  nicho: 'niche',
+  etapa: 'status',
+  valor: 'estimatedValue'
+};
+
+function normalizeHeaderLookupKey(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+const CANONICAL_BY_LOWER = (function () {
+  var map = {};
+  for (var i = 0; i < HEADERS.length; i++) {
+    map[normalizeHeaderLookupKey(HEADERS[i])] = HEADERS[i];
+  }
+  for (var alias in HEADER_ALIASES) {
+    if (Object.prototype.hasOwnProperty.call(HEADER_ALIASES, alias)) {
+      map[normalizeHeaderLookupKey(alias)] = HEADER_ALIASES[alias];
+    }
+  }
+  return map;
+})();
+
+function resolveCanonicalField(rawHeader) {
+  var lookup = normalizeHeaderLookupKey(rawHeader);
+  if (!lookup) return '';
+  return CANONICAL_BY_LOWER[lookup] || String(rawHeader || '').trim();
+}
+
 function getOrCreateLeadsSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(SHEET_NAME);
@@ -76,8 +128,16 @@ function getOrCreateLeadsSheet() {
     return String(h || '').trim();
   });
 
+  var existingCanonical = {};
+  for (var c = 0; c < currentHeaders.length; c++) {
+    var canonical = resolveCanonicalField(currentHeaders[c]);
+    if (canonical) {
+      existingCanonical[canonical] = true;
+    }
+  }
+
   var missingHeaders = HEADERS.filter(function (h) {
-    return currentHeaders.indexOf(h) === -1;
+    return !existingCanonical[h];
   });
 
   if (missingHeaders.length > 0) {
@@ -165,10 +225,37 @@ function writeRemoteSettings(settings) {
   return readRemoteSettings();
 }
 
+function getLeadFieldValue(lead, canonicalKey, rawHeader) {
+  if (!lead) return undefined;
+  if (lead[canonicalKey] !== undefined) return lead[canonicalKey];
+  if (rawHeader && lead[rawHeader] !== undefined) return lead[rawHeader];
+  if (canonicalKey === 'serviceLogs') {
+    return lead.history_json !== undefined
+      ? lead.history_json
+      : lead.history !== undefined
+        ? lead.history
+        : lead.historico;
+  }
+  if (canonicalKey === 'websiteOrSocial') {
+    return lead.diagnosis !== undefined ? lead.diagnosis : lead.diagnostico;
+  }
+  if (canonicalKey === 'notes') {
+    return lead.anotacoes !== undefined ? lead.anotacoes : lead.observacoes;
+  }
+  return undefined;
+}
+
 function leadToRow(lead, activeHeaders) {
-  return activeHeaders.map(function (key) {
-    var val = lead[key];
-    if (key === 'callCount' || key === 'estimatedValue' || key === 'proposalMonthlyFee') {
+  return activeHeaders.map(function (rawHeader) {
+    var key = resolveCanonicalField(rawHeader);
+    var val = getLeadFieldValue(lead, key, rawHeader);
+    if (
+      key === 'callCount' ||
+      key === 'whatsappCount' ||
+      key === 'inPersonCount' ||
+      key === 'estimatedValue' ||
+      key === 'proposalMonthlyFee'
+    ) {
       return Number(val) || 0;
     }
     if (key === 'serviceLogs') {
@@ -217,13 +304,24 @@ function leadToRow(lead, activeHeaders) {
 function rowToLead(row, activeHeaders) {
   var obj = {};
   for (var i = 0; i < activeHeaders.length; i++) {
-    var key = activeHeaders[i];
+    var rawHeader = activeHeaders[i];
+    if (!rawHeader) continue;
+    var key = resolveCanonicalField(rawHeader);
     if (!key) continue;
     var val = row[i];
-    if (key === 'callCount' || key === 'estimatedValue' || key === 'proposalMonthlyFee') {
+    if (
+      key === 'callCount' ||
+      key === 'whatsappCount' ||
+      key === 'inPersonCount' ||
+      key === 'estimatedValue' ||
+      key === 'proposalMonthlyFee'
+    ) {
       obj[key] = Number(val) || 0;
     } else if (key === 'serviceLogs' || key === 'proposalScopes' || key === 'customLinks') {
-      obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
+      var nextStr = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '[]';
+      if (!obj[key] || obj[key] === '[]') {
+        obj[key] = nextStr;
+      }
     } else if (key === 'prototypeChecklist') {
       obj[key] = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '{}';
     } else if ((key === 'meetingTime' || key === 'nextCallTime') && val instanceof Date) {
@@ -233,10 +331,22 @@ function rowToLead(row, activeHeaders) {
     } else if ((key === 'createdAt' || key === 'updatedAt') && val instanceof Date) {
       obj[key] = val.toISOString();
     } else {
-      obj[key] = val !== undefined && val !== null ? String(val) : '';
+      var strVal = val !== undefined && val !== null ? String(val) : '';
+      if (!obj[key] || strVal !== '') {
+        obj[key] = strVal;
+      }
     }
   }
   return obj;
+}
+
+function findHeaderIndexByCanonical(activeHeaders, canonicalName) {
+  for (var i = 0; i < activeHeaders.length; i++) {
+    if (resolveCanonicalField(activeHeaders[i]) === canonicalName) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 function jsonResponse(payload, callbackName) {
@@ -263,7 +373,7 @@ function doGet(e) {
       return jsonResponse({ ok: true, leads: [], settings: settings }, callback);
     }
     var values = sheet.getRange(2, 1, lastRow - 1, activeHeaders.length).getValues();
-    var idIndex = activeHeaders.indexOf('id');
+    var idIndex = findHeaderIndexByCanonical(activeHeaders, 'id');
     var checkCol = idIndex >= 0 ? idIndex : 0;
     var leads = values
       .filter(function (row) { return String(row[checkCol] || '').trim() !== ''; })
@@ -321,7 +431,7 @@ function doPost(e) {
       if (!updatedLead || !updatedLead.id) {
         return jsonResponse({ ok: false, error: 'ID ausente' });
       }
-      var idIdx = activeHeaders.indexOf('id');
+      var idIdx = findHeaderIndexByCanonical(activeHeaders, 'id');
       var idCol = idIdx >= 0 ? idIdx + 1 : 1;
       var rowCount = sheet.getLastRow();
       if (rowCount > 1) {
@@ -339,7 +449,7 @@ function doPost(e) {
 
     if (action === 'delete') {
       var targetId = body.id;
-      var delIdIdx = activeHeaders.indexOf('id');
+      var delIdIdx = findHeaderIndexByCanonical(activeHeaders, 'id');
       var delIdCol = delIdIdx >= 0 ? delIdIdx + 1 : 1;
       var totalRows = sheet.getLastRow();
       if (totalRows > 1) {

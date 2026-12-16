@@ -38,6 +38,7 @@ import {
   mergeLeadBeforeSheetPush,
   mergeLocalMutationWithLatest,
   mergeRemoteLeads,
+  mergeServiceLogsById,
   NEW_PROSPECT_DIAGNOSTIC_TAGS,
   normalizeCustomLinks,
   normalizeDiagnosticDisplay,
@@ -383,7 +384,7 @@ test('mergeRemoteLeads preserves local serviceLogs when remote Sheet lacks servi
   });
   assert.deepEqual(
     mergedConcurrent[0].serviceLogs?.map((l) => l.id),
-    ['log-local-1', 'log-remote-2']
+    ['log-remote-2', 'log-local-1']
   );
 
   const sameTsLocalLead: Lead = {
@@ -535,7 +536,7 @@ test('mergeLocalMutationWithLatest never loses newly saved logs against stale st
   assert.equal(mergedNewerStore.callCount, 3);
   assert.deepEqual(
     mergedNewerStore.serviceLogs?.map((l) => l.id),
-    ['log-partner-sync', 'log-old', 'log-new']
+    ['log-partner-sync', 'log-new', 'log-old']
   );
 
   // Case 3: deletedLogIds excludes intentionally deleted logs from both snapshots
@@ -1060,7 +1061,7 @@ test('mergeRemoteLeads preserves higher remote callCount on local-newer merges a
   assert.equal(merged[0].callCount, 2);
   assert.deepEqual(
     merged[0].serviceLogs?.map((l) => l.id),
-    ['log-elis-1', 'log-claudio-1']
+    ['log-claudio-1', 'log-elis-1']
   );
 
   // Older client updates remote with empty serviceLogs while callCount >= local logs length
@@ -1369,6 +1370,154 @@ test('normalizeLeadFromRemote pads H:mm times and mergeRemoteLeads preserves fol
   });
   assert.equal(merged[0].followUpOwner, 'Elis');
 });
+
+test('normalizeLeadFromRemote reads history_json, historico, anotacoes, diagnostico aliases and PRD log schemas', () => {
+  const doubleEncodedLogs = JSON.stringify(
+    JSON.stringify([
+      {
+        id: 'prd-1',
+        date: '2026-12-10',
+        time: '09:15',
+        channel: 'Presencial',
+        outcome: 'Reunião realizada com sócios',
+        operator: 'Cláudio',
+        stageAfter: 'Proposta Enviada',
+      },
+      {
+        id: 'prd-2',
+        date: '11/12/2026',
+        time: '14:40',
+        channel: 'WhatsApp',
+        note: 'Enviado link da proposta',
+        operator: 'Elis',
+        stageAfter: 'Proposta Enviada',
+      },
+    ])
+  );
+
+  const normalized = normalizeLeadFromRemote(
+    {
+      ID: 'lead-alias-1',
+      companyName: 'Clínica Alpha',
+      history_json: doubleEncodedLogs,
+      anotacoes: 'Briefing inicial registrado pelo Cláudio',
+      diagnostico: 'Sem Site, GBP Desatualizado',
+      whatsappCount: '2',
+      inPersonCount: 1,
+      updatedAt: '2026-12-11T15:00:00.000Z',
+    },
+    'Elis'
+  );
+
+  assert.equal(normalized.id, 'lead-alias-1');
+  assert.equal(normalized.notes, 'Briefing inicial registrado pelo Cláudio');
+  assert.equal(normalized.websiteOrSocial, 'Sem Site, GBP Desatualizado');
+  assert.equal(normalized.serviceLogs?.length, 2);
+  // Newest first (11/12/2026 14:40 before 10/12/2026 09:15)
+  assert.equal(normalized.serviceLogs?.[0].id, 'prd-2');
+  assert.equal(normalized.serviceLogs?.[0].author, 'Elis');
+  assert.equal(normalized.serviceLogs?.[0].timestamp, '11/12/2026 14:40');
+  assert.equal(normalized.serviceLogs?.[1].id, 'prd-1');
+  assert.equal(normalized.serviceLogs?.[1].author, 'Cláudio');
+  assert.equal(normalized.serviceLogs?.[1].contactType, 'Pessoal');
+  assert.equal(normalized.serviceLogs?.[1].timestamp, '10/12/2026 09:15');
+  assert.equal(normalized.callCount, 2);
+});
+
+test('mergeServiceLogsById deduplicates by id and signature and sorts chronologically newest-first', () => {
+  const merged = mergeServiceLogsById(
+    [
+      {
+        id: 'remote-a',
+        timestamp: '10/12/2026 09:00',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        content: 'Primeiro contato realizado',
+      },
+      {
+        id: 'remote-b',
+        timestamp: '12/12/2026 16:45',
+        author: 'Elis',
+        contactType: 'WhatsApp',
+        content: 'Cliente respondeu no WhatsApp',
+      },
+    ],
+    [
+      {
+        // Different id, identical content/timestamp/author -> deduplicated
+        id: 'local-dup-a',
+        timestamp: '10/12/2026 09:00',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        content: 'Primeiro contato realizado',
+      },
+      {
+        id: 'local-c',
+        timestamp: '11/12/2026 11:20',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        content: 'Retorno agendado para sexta',
+      },
+    ]
+  );
+
+  assert.equal(merged.length, 3);
+  assert.deepEqual(
+    merged.map((l) => l.id),
+    ['remote-b', 'local-c', 'remote-a']
+  );
+});
+
+test('mergeRemoteLeads never lets Elis stale empty localStorage overwrite Claudio shared history, briefing, or diagnosis', () => {
+  const elisEmptyStaleLocal: Lead = {
+    ...sampleLeads[0],
+    id: 'shared-lead-1',
+    owner: 'Cláudio',
+    notes: '',
+    websiteOrSocial: '',
+    callCount: 0,
+    serviceLogs: [],
+    updatedAt: '2026-12-12T12:05:00.000Z', // slight clock skew newer than remote
+  };
+
+  const claudioRemoteSheet: Lead = {
+    ...sampleLeads[0],
+    id: 'shared-lead-1',
+    owner: 'Cláudio',
+    notes: 'Decisor pediu retorno após almoço.',
+    websiteOrSocial: 'Sem Site, Site Antigo/Ruim',
+    callCount: 2,
+    serviceLogs: [
+      {
+        id: 'log-c-2',
+        timestamp: '12/12/2026 11:50',
+        author: 'Cláudio',
+        contactType: 'WhatsApp',
+        targetStatus: 'Interesse / Conversa',
+        content: 'Enviei portfólio no WhatsApp',
+      },
+      {
+        id: 'log-c-1',
+        timestamp: '11/12/2026 10:00',
+        author: 'Cláudio',
+        contactType: 'Ligação',
+        targetStatus: 'Para Prospectar',
+        content: 'Primeira ligação de prospecção',
+      },
+    ],
+    updatedAt: '2026-12-12T12:00:00.000Z',
+  };
+
+  const merged = mergeRemoteLeads([elisEmptyStaleLocal], [claudioRemoteSheet], true);
+  assert.equal(merged[0].notes, 'Decisor pediu retorno após almoço.');
+  assert.equal(merged[0].websiteOrSocial, 'Sem Site, Site Antigo/Ruim');
+  assert.equal(merged[0].callCount, 2);
+  assert.deepEqual(
+    merged[0].serviceLogs?.map((l) => l.id),
+    ['log-c-2', 'log-c-1']
+  );
+});
+
 
 
 

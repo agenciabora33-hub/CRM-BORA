@@ -1408,17 +1408,29 @@ export function normalizeLeadStatus(rawStatus: unknown): LeadStatus {
 }
 
 function normalizeServiceLogItem(rawItem: unknown, fallbackOwner: string): ServiceLog | null {
+  if (typeof rawItem === 'string') {
+    const trimmed = rawItem.trim();
+    if (!trimmed) return null;
+    return {
+      id: generateUuid(),
+      timestamp: new Date().toLocaleString('pt-BR'),
+      author: fallbackOwner,
+      content: trimmed,
+    };
+  }
   if (!rawItem || typeof rawItem !== 'object') return null;
   const item = rawItem as Record<string, unknown>;
-  const content = String(item.content ?? '').trim();
+  const content = String(item.content ?? item.note ?? item.outcome ?? item.text ?? '').trim();
   if (!content) return null;
 
-  const rawContactType = typeof item.contactType === 'string' ? item.contactType.trim() : '';
-  const contactType = VALID_CONTACT_TYPES.has(rawContactType)
-    ? (rawContactType as ServiceLog['contactType'])
+  const rawContactType = String(item.contactType ?? item.channel ?? '').trim();
+  const normalizedChannel =
+    rawContactType === 'Presencial' ? 'Pessoal' : rawContactType;
+  const contactType = VALID_CONTACT_TYPES.has(normalizedChannel)
+    ? (normalizedChannel as ServiceLog['contactType'])
     : undefined;
 
-  const rawTargetStatus = typeof item.targetStatus === 'string' ? item.targetStatus.trim() : '';
+  const rawTargetStatus = String(item.targetStatus ?? item.stageAfter ?? '').trim();
   const mappedTargetStatus =
     rawTargetStatus === 'Contato Feito'
       ? 'Agendados'
@@ -1434,10 +1446,29 @@ function normalizeServiceLogItem(rawItem: unknown, fallbackOwner: string): Servi
       ? item.scheduledBadge.trim()
       : undefined;
 
+  let timestamp = String(item.timestamp ?? '').trim();
+  if (!timestamp) {
+    const rawDatePart = String(item.date ?? '').trim();
+    const isoDateMatch = rawDatePart.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const datePart = isoDateMatch
+      ? `${isoDateMatch[3]}/${isoDateMatch[2]}/${isoDateMatch[1]}`
+      : rawDatePart;
+    const timePart = String(item.time ?? '').trim();
+    if (datePart && timePart) {
+      timestamp = `${datePart} ${timePart}`;
+    } else if (datePart) {
+      timestamp = datePart;
+    } else {
+      timestamp = new Date().toLocaleString('pt-BR');
+    }
+  }
+
+  const author = String(item.author ?? item.operator ?? fallbackOwner).trim() || fallbackOwner;
+
   return {
     id: String(item.id || generateUuid()),
-    timestamp: String(item.timestamp || new Date().toLocaleString('pt-BR')),
-    author: String(item.author || fallbackOwner),
+    timestamp,
+    author,
     content,
     ...(contactType ? { contactType } : {}),
     ...(targetStatus ? { targetStatus } : {}),
@@ -1452,14 +1483,38 @@ export function parseServiceLogsValue(rawValue: unknown, fallbackOwner: string):
       .filter((item): item is ServiceLog => item !== null);
   }
   if (typeof rawValue === 'string' && rawValue.trim()) {
+    const trimmed = rawValue.trim();
     try {
-      const parsed = JSON.parse(rawValue);
+      let parsed: unknown = JSON.parse(trimmed);
+      if (typeof parsed === 'string' && parsed.trim()) {
+        parsed = JSON.parse(parsed);
+      }
       if (Array.isArray(parsed)) {
         return parsed
           .map((item) => normalizeServiceLogItem(item, fallbackOwner))
           .filter((item): item is ServiceLog => item !== null);
       }
+      if (parsed && typeof parsed === 'object') {
+        const single = normalizeServiceLogItem(parsed, fallbackOwner);
+        return single ? [single] : [];
+      }
     } catch {
+      // Ignore legacy "[object Object]" placeholder strings so corrupted cells don't show garbage
+      if (/^\[object Object\]/i.test(trimmed)) {
+        return [];
+      }
+      // Support legacy plain-text logs stored in a historico/serviceLogs column
+      if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) {
+        const legacyLines = trimmed
+          .split(/\r?\n|\s*\|\|\s*/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+        if (legacyLines.length > 0) {
+          return legacyLines
+            .map((line) => normalizeServiceLogItem(line, fallbackOwner))
+            .filter((item): item is ServiceLog => item !== null);
+        }
+      }
       return [];
     }
   }
@@ -1649,6 +1704,34 @@ function parseServiceLogTimestamp(raw: string): ParsedLogTimestamp {
     };
   }
 
+  // Matches "YYYY-MM-DD HH:mm" or "YYYY-MM-DD"
+  const isoMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{2}):(\d{2})(?::(\d{2}))?)?/
+  );
+  if (isoMatch) {
+    const year = isoMatch[1];
+    const month = isoMatch[2];
+    const day = isoMatch[3];
+    const hour = isoMatch[4] ?? '';
+    const minute = isoMatch[5] ?? '';
+    const second = isoMatch[6] ?? '00';
+    const dt = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      hour ? Number(hour) : 0,
+      minute ? Number(minute) : 0,
+      Number(second)
+    );
+    const epochMs = Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    return {
+      epochMs,
+      dateLabel: `${day}/${month}`,
+      fullDateLabel: `${day}/${month}/${year}`,
+      timeLabel: hour && minute ? `${hour}:${minute}` : '',
+    };
+  }
+
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
     const day = String(parsed.getDate()).padStart(2, '0');
@@ -1791,11 +1874,94 @@ export function normalizeLead(raw: unknown, fallbackOwner: string = 'Cláudio'):
   return normalizeLeadFromRemote(raw as Record<string, unknown>, fallbackOwner);
 }
 
-export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOwner: string): Lead {
-  const validStatus = normalizeLeadStatus(raw.status);
+export const SERVICE_LOGS_REMOTE_ALIASES = [
+  'serviceLogs',
+  'history_json',
+  'history',
+  'historico',
+  'historico_json',
+  'interactions',
+  'logs',
+] as const;
 
-  const parsedServiceLogs = parseServiceLogsValue(raw.serviceLogs, fallbackOwner);
-  const rawMeetingTime = String(raw.meetingTime ?? '').trim();
+function buildLowercaseFieldMap(raw: Record<string, unknown>): Map<string, unknown> {
+  const map = new Map<string, unknown>();
+  for (const [key, val] of Object.entries(raw)) {
+    const lower = key.trim().toLowerCase();
+    if (!map.has(lower)) {
+      map.set(lower, val);
+    }
+  }
+  return map;
+}
+
+function getRemoteField(
+  raw: Record<string, unknown>,
+  lowerMap: Map<string, unknown>,
+  aliases: readonly string[]
+): unknown {
+  for (const alias of aliases) {
+    if (Object.prototype.hasOwnProperty.call(raw, alias) && raw[alias] !== undefined) {
+      const val = raw[alias];
+      if (val !== '' && val !== null) return val;
+    }
+  }
+  for (const alias of aliases) {
+    const val = lowerMap.get(alias.toLowerCase());
+    if (val !== undefined && val !== '' && val !== null) {
+      return val;
+    }
+  }
+  for (const alias of aliases) {
+    if (Object.prototype.hasOwnProperty.call(raw, alias) && raw[alias] !== undefined) {
+      return raw[alias];
+    }
+    const val = lowerMap.get(alias.toLowerCase());
+    if (val !== undefined) return val;
+  }
+  return undefined;
+}
+
+export function extractRawServiceLogsField(raw: Record<string, unknown>): {
+  hasColumn: boolean;
+  value: unknown;
+} {
+  const lowerMap = buildLowercaseFieldMap(raw);
+  for (const alias of SERVICE_LOGS_REMOTE_ALIASES) {
+    if (Object.prototype.hasOwnProperty.call(raw, alias)) {
+      const val = raw[alias];
+      if (val !== undefined && val !== null && String(val).trim() !== '') {
+        return { hasColumn: true, value: val };
+      }
+    }
+    const lowerVal = lowerMap.get(alias.toLowerCase());
+    if (lowerVal !== undefined && lowerVal !== null && String(lowerVal).trim() !== '') {
+      return { hasColumn: true, value: lowerVal };
+    }
+  }
+  for (const alias of SERVICE_LOGS_REMOTE_ALIASES) {
+    if (Object.prototype.hasOwnProperty.call(raw, alias) || lowerMap.has(alias.toLowerCase())) {
+      return {
+        hasColumn: true,
+        value: raw[alias] ?? lowerMap.get(alias.toLowerCase()),
+      };
+    }
+  }
+  return { hasColumn: false, value: undefined };
+}
+
+export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOwner: string): Lead {
+  const lowerMap = buildLowercaseFieldMap(raw);
+  const f = (...aliases: string[]) => getRemoteField(raw, lowerMap, aliases);
+
+  const validStatus = normalizeLeadStatus(f('status', 'etapa'));
+
+  const rawServiceLogs = extractRawServiceLogsField(raw).value;
+  const parsedServiceLogs = mergeServiceLogsById(
+    parseServiceLogsValue(rawServiceLogs, fallbackOwner),
+    []
+  );
+  const rawMeetingTime = String(f('meetingTime') ?? '').trim();
   const normalizedMeetingTime = /^\d{1,2}:\d{2}/.test(rawMeetingTime)
     ? rawMeetingTime
         .match(/^(\d{1,2}):(\d{2})/)!
@@ -1803,7 +1969,7 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
         .map((part, idx) => (idx === 0 ? part.padStart(2, '0') : part))
         .join(':')
     : '';
-  const rawNextCallTime = String(raw.nextCallTime ?? '').trim();
+  const rawNextCallTime = String(f('nextCallTime') ?? '').trim();
   const normalizedNextCallTime = /^\d{1,2}:\d{2}/.test(rawNextCallTime)
     ? rawNextCallTime
         .match(/^(\d{1,2}):(\d{2})/)!
@@ -1812,50 +1978,59 @@ export function normalizeLeadFromRemote(raw: Record<string, unknown>, fallbackOw
         .join(':')
     : rawNextCallTime;
 
+  const rawCallCount = Math.max(0, Number(f('callCount', 'ligacoes', 'ligações')) || 0);
+
   return {
-    id: String(raw.id || generateUuid()),
-    createdAt: String(raw.createdAt || new Date().toISOString()),
-    updatedAt: String(raw.updatedAt || new Date().toISOString()),
-    owner: String(raw.owner || fallbackOwner),
-    companyName: String(raw.companyName || 'Sem nome'),
-    contactName: String(raw.contactName || ''),
-    phone: String(raw.phone || ''),
-    websiteOrSocial: String(raw.websiteOrSocial || ''),
-    websiteUrl: String(raw.websiteUrl || ''),
-    googleBusinessUrl: String(raw.googleBusinessUrl || ''),
-    instagramUrl: String(raw.instagramUrl || ''),
-    facebookUrl: String(raw.facebookUrl || ''),
-    otherSocialUrl: String(raw.otherSocialUrl || ''),
-    customLinks: normalizeCustomLinks(raw.customLinks),
-    niche: String(raw.niche || 'Outro'),
+    id: String(f('id') || generateUuid()),
+    createdAt: String(f('createdAt') || new Date().toISOString()),
+    updatedAt: String(f('updatedAt') || new Date().toISOString()),
+    owner: String(f('owner', 'responsavel', 'responsável') || fallbackOwner),
+    companyName: String(f('companyName', 'empresa') || 'Sem nome'),
+    contactName: String(f('contactName', 'decisor') || ''),
+    phone: String(f('phone', 'telefone', 'whatsapp') || ''),
+    websiteOrSocial: String(f('websiteOrSocial', 'diagnosis', 'diagnostico', 'diagnóstico') || ''),
+    websiteUrl: String(f('websiteUrl') || ''),
+    googleBusinessUrl: String(f('googleBusinessUrl') || ''),
+    instagramUrl: String(f('instagramUrl') || ''),
+    facebookUrl: String(f('facebookUrl') || ''),
+    otherSocialUrl: String(f('otherSocialUrl') || ''),
+    customLinks: normalizeCustomLinks(f('customLinks')),
+    niche: String(f('niche', 'nicho') || 'Outro'),
     status: validStatus,
-    callCount: Math.max(0, Number(raw.callCount) || 0),
-    estimatedValue: Math.max(0, Number(raw.estimatedValue) || 0),
-    nextFollowUp: raw.nextFollowUp ? String(raw.nextFollowUp).slice(0, 10) : '',
-    notes: String(raw.notes || ''),
+    callCount: Math.max(rawCallCount, parsedServiceLogs.length),
+    estimatedValue: Math.max(0, Number(f('estimatedValue', 'valor')) || 0),
+    nextFollowUp: f('nextFollowUp') ? String(f('nextFollowUp')).slice(0, 10) : '',
+    notes: String(f('notes', 'anotacoes', 'anotações', 'observacoes', 'observações', 'briefing') || ''),
     serviceLogs: parsedServiceLogs,
     meetingTime: normalizedMeetingTime,
-    meetingFormat: normalizeMeetingFormat(raw.meetingFormat),
-    meetingUrl: String(raw.meetingUrl || ''),
-    prototypeStatus: normalizePrototypeStatus(raw.prototypeStatus),
-    prototypeUrl: String(raw.prototypeUrl || ''),
-    prototypeChecklist: normalizePrototypeChecklist(raw.prototypeChecklist),
-    nextCallDate: raw.nextCallDate ? String(raw.nextCallDate).slice(0, 10) : '',
+    meetingFormat: normalizeMeetingFormat(f('meetingFormat')),
+    meetingUrl: String(f('meetingUrl') || ''),
+    prototypeStatus: normalizePrototypeStatus(f('prototypeStatus')),
+    prototypeUrl: String(f('prototypeUrl') || ''),
+    prototypeChecklist: normalizePrototypeChecklist(f('prototypeChecklist')),
+    nextCallDate: f('nextCallDate') ? String(f('nextCallDate')).slice(0, 10) : '',
     nextCallTime: normalizedNextCallTime,
-    nextCallNote: raw.nextCallNote ? String(raw.nextCallNote).trim() : '',
-    followUpOwner: raw.followUpOwner ? String(raw.followUpOwner).trim() : '',
-    proposalScopes: normalizeProposalScopes(raw.proposalScopes),
-    proposalScopeNotes: raw.proposalScopeNotes ? String(raw.proposalScopeNotes).trim() : '',
-    proposalMonthlyFee: Math.max(0, Number(raw.proposalMonthlyFee) || 0),
-    contractStatus: normalizeContractStatus(raw.contractStatus),
-    contractUrl: raw.contractUrl ? String(raw.contractUrl).trim() : '',
-    contractDocumentId: raw.contractDocumentId ? String(raw.contractDocumentId).trim() : '',
-    contractAcceptedAt: raw.contractAcceptedAt ? String(raw.contractAcceptedAt).trim() : '',
-    clientLegalName: raw.clientLegalName ? String(raw.clientLegalName).trim() : '',
-    clientTaxId: raw.clientTaxId ? String(raw.clientTaxId).trim() : '',
-    clientEmail: raw.clientEmail ? String(raw.clientEmail).trim() : '',
-    clientAddress: raw.clientAddress ? String(raw.clientAddress).trim() : '',
+    nextCallNote: f('nextCallNote') ? String(f('nextCallNote')).trim() : '',
+    followUpOwner: f('followUpOwner') ? String(f('followUpOwner')).trim() : '',
+    proposalScopes: normalizeProposalScopes(f('proposalScopes')),
+    proposalScopeNotes: f('proposalScopeNotes') ? String(f('proposalScopeNotes')).trim() : '',
+    proposalMonthlyFee: Math.max(0, Number(f('proposalMonthlyFee')) || 0),
+    contractStatus: normalizeContractStatus(f('contractStatus')),
+    contractUrl: f('contractUrl') ? String(f('contractUrl')).trim() : '',
+    contractDocumentId: f('contractDocumentId') ? String(f('contractDocumentId')).trim() : '',
+    contractAcceptedAt: f('contractAcceptedAt') ? String(f('contractAcceptedAt')).trim() : '',
+    clientLegalName: f('clientLegalName') ? String(f('clientLegalName')).trim() : '',
+    clientTaxId: f('clientTaxId') ? String(f('clientTaxId')).trim() : '',
+    clientEmail: f('clientEmail') ? String(f('clientEmail')).trim() : '',
+    clientAddress: f('clientAddress') ? String(f('clientAddress')).trim() : '',
   };
+}
+
+function buildServiceLogContentSignature(log: ServiceLog): string {
+  const ts = (log.timestamp || '').trim().toLowerCase();
+  const content = (log.content || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const author = (log.author || '').trim().toLowerCase();
+  return `${ts}|${author}|${content}`;
 }
 
 export function mergeServiceLogsById(
@@ -1863,22 +2038,41 @@ export function mergeServiceLogsById(
   secondaryLogs: ServiceLog[] | undefined,
   deletedLogIds?: ReadonlySet<string>
 ): ServiceLog[] {
-  const seen = new Set<string>();
-  const result: ServiceLog[] = [];
+  const seenIds = new Set<string>();
+  const seenSignatures = new Set<string>();
+  const combined: Array<{ log: ServiceLog; index: number; epochMs: number | null }> = [];
+
+  const pushIfUnique = (log: ServiceLog) => {
+    if (!log || deletedLogIds?.has(log.id) || seenIds.has(log.id)) return;
+    const sig = buildServiceLogContentSignature(log);
+    if (sig && seenSignatures.has(sig)) return;
+    seenIds.add(log.id);
+    if (sig) seenSignatures.add(sig);
+    combined.push({
+      log,
+      index: combined.length,
+      epochMs: parseServiceLogTimestamp(log.timestamp).epochMs,
+    });
+  };
 
   for (const log of primaryLogs || []) {
-    if (deletedLogIds?.has(log.id) || seen.has(log.id)) continue;
-    seen.add(log.id);
-    result.push(log);
+    pushIfUnique(log);
   }
 
   for (const log of secondaryLogs || []) {
-    if (deletedLogIds?.has(log.id) || seen.has(log.id)) continue;
-    seen.add(log.id);
-    result.push(log);
+    pushIfUnique(log);
   }
 
-  return result;
+  combined.sort((a, b) => {
+    if (a.epochMs !== null && b.epochMs !== null && a.epochMs !== b.epochMs) {
+      return b.epochMs - a.epochMs;
+    }
+    if (a.epochMs !== null && b.epochMs === null) return -1;
+    if (a.epochMs === null && b.epochMs !== null) return 1;
+    return a.index - b.index;
+  });
+
+  return combined.map((entry) => entry.log);
 }
 
 export interface MergeRemoteLeadsOptions {
@@ -1911,11 +2105,15 @@ export function mergeRemoteLeads(
   return remoteLeads.map((remote) => {
     const local = localById.get(remote.id);
     if (!local) {
+      const cleanRemoteLogs = mergeServiceLogsById(
+        Array.isArray(remote.serviceLogs) ? remote.serviceLogs : [],
+        [],
+        deletedLogIds
+      );
       return {
         ...remote,
-        serviceLogs: (Array.isArray(remote.serviceLogs) ? remote.serviceLogs : []).filter(
-          (l) => !deletedLogIds?.has(l.id)
-        ),
+        serviceLogs: cleanRemoteLogs,
+        callCount: Math.max(Number(remote.callCount) || 0, cleanRemoteLogs.length),
       };
     }
 
@@ -1973,9 +2171,13 @@ export function mergeRemoteLeads(
       : {};
 
     if (localTs > remoteTs) {
-      const mergedLogs = mergeServiceLogsById(localLogs, remoteLogs, deletedLogIds);
+      const mergedLogs = mergeServiceLogsById(remoteLogs, localLogs, deletedLogIds);
       return {
         ...local,
+        notes: local.notes?.trim() ? local.notes : remote.notes || '',
+        websiteOrSocial: local.websiteOrSocial?.trim()
+          ? local.websiteOrSocial
+          : remote.websiteOrSocial || '',
         serviceLogs: mergedLogs,
         callCount: Math.max(
           Number(local.callCount) || 0,
@@ -1994,6 +2196,10 @@ export function mergeRemoteLeads(
         ...preserveLocalFollowUpOwner,
         ...preserveLocalProposalFields,
         ...preserveLocalCustomLinks,
+        notes: remote.notes?.trim() ? remote.notes : local.notes || '',
+        websiteOrSocial: remote.websiteOrSocial?.trim()
+          ? remote.websiteOrSocial
+          : local.websiteOrSocial || '',
         serviceLogs: mergedLogs,
         callCount: Math.max(
           Number(remote.callCount) || 0,
@@ -2003,17 +2209,8 @@ export function mergeRemoteLeads(
       };
     }
 
-    const preserveLocalLogsOverEmptyRemote =
-      remoteLogs.length === 0 &&
-      localLogs.length > 0 &&
-      (Number(remote.callCount) || 0) >= localLogs.length;
-
-    const mergedServiceLogs =
-      remoteLogs.length > 0
-        ? mergeServiceLogsById(remoteLogs, localTs === remoteTs ? localLogs : [], deletedLogIds)
-        : localTs === remoteTs || preserveLocalLogsOverEmptyRemote
-          ? localLogs.filter((l) => !deletedLogIds?.has(l.id))
-          : remoteLogs.filter((l) => !deletedLogIds?.has(l.id));
+    // Prioritize Google Sheets remoteLogs while safely keeping unpushed local logs (never wipe with empty)
+    const mergedServiceLogs = mergeServiceLogsById(remoteLogs, localLogs, deletedLogIds);
 
     return {
       ...remote,
@@ -2022,6 +2219,10 @@ export function mergeRemoteLeads(
       ...preserveLocalFollowUpOwner,
       ...preserveLocalProposalFields,
       ...preserveLocalCustomLinks,
+      notes: remote.notes?.trim() ? remote.notes : local.notes || '',
+      websiteOrSocial: remote.websiteOrSocial?.trim()
+        ? remote.websiteOrSocial
+        : local.websiteOrSocial || '',
       serviceLogs: mergedServiceLogs,
       callCount: Math.max(
         Number(remote.callCount) || 0,
